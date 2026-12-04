@@ -7,6 +7,8 @@ export const metadata = { title: "Sign in" };
 const ERRORS: Record<string, string> = {
   state: "The sign-in request expired or was tampered with. Try again.",
   denied: "SENTRA did not allow this sign-in (account banned, service disabled, or access denied).",
+  client: "SENTRA rejected dnotes as a client: check SENTRA_CLIENT_ID, and set SENTRA_CLIENT_SECRET if the service has a secret.",
+  grant: "SENTRA rejected the sign-in code: check that APP_URL matches the callback URL registered in SENTRA, then try again.",
   sentra: "SENTRA could not complete the sign-in. Try again, or contact your administrator.",
   not_configured: "Sign-in is not configured: set SENTRA_URL on the server.",
   access_denied: "Sign-in was cancelled.",

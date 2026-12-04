@@ -10,6 +10,8 @@ export function sentraConfig() {
     url,
     apiKey: process.env.SENTRA_API_KEY ?? "",
     clientId: process.env.SENTRA_CLIENT_ID || "dnotes",
+    /** Only for a SENTRA service that has a client secret. Public services (the sentra:setup default) use PKCE alone. */
+    clientSecret: process.env.SENTRA_CLIENT_SECRET ?? "",
     appUrl,
     redirectUri: `${appUrl}/auth/callback`,
     postLogoutRedirectUri: `${appUrl}/`,

@@ -75,7 +75,7 @@ Special pages per workspace (written by the agent, like the wiki pattern):
 | AUTH-5 | Users can list and revoke their own sessions (`/account`) |
 | AUTH-6 | Sign-out ends the dnotes session and the SENTRA single sign-on session |
 | AUTH-7 | SENTRA permissions in the `dnotes` service: `workspace:create` (create workspaces), `platform:admin` (platform admin). `npm run sentra:setup` registers the service, roles `member` (default) and `admin`, and redirect URIs using `SENTRA_API_KEY` |
-| AUTH-8 | Configuration: `SENTRA_URL`, `SENTRA_API_KEY` (admin `snt_...` token), optional `SENTRA_CLIENT_ID` |
+| AUTH-8 | Configuration: `SENTRA_URL`, `SENTRA_API_KEY` (admin `snt_...` token), optional `SENTRA_CLIENT_ID` and `SENTRA_CLIENT_SECRET` |
 
 ### 5.2 Workspace
 

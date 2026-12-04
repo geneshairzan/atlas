@@ -52,6 +52,7 @@ npm run dev                   # http://localhost:3100
 | `SENTRA_URL` | SENTRA base URL |
 | `SENTRA_API_KEY` | SENTRA admin token (`snt_...`): setup, member lookup by email, seed |
 | `SENTRA_CLIENT_ID` | SENTRA service id (default `dnotes`) |
+| `SENTRA_CLIENT_SECRET` | Only when the SENTRA service has a client secret |
 | `SESSION_HOURS` | dnotes session length after sign-in (default 12) |
 | `STORAGE_DIR` | Attachment files (default `./storage`) |
 | `MAX_UPLOAD_BYTES` | Upload limit (default 25 MB) |

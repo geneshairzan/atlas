@@ -9,7 +9,7 @@ const PKCE_COOKIE = "dn_pkce";
 /** Starts SENTRA sign-in: PKCE verifier + state in a short-lived httpOnly cookie, then redirect to /oauth/authorize. */
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  if (!sentraConfig().url) return Response.redirect(new URL("/login?error=not_configured", req.url), 303);
+  if (!sentraConfig().url) return Response.redirect(new URL("/login?error=not_configured", sentraConfig().appUrl), 303);
   const next = safeNext(url.searchParams.get("next"));
   const provider = url.searchParams.get("provider") === "google" ? "google" : undefined;
   const state = randomToken(24);

@@ -203,7 +203,7 @@ Deployment (same model as SENTRA, for Dokploy or any Docker host):
 | Port / health | `PORT` (image default 3000), `GET /api/health` |
 | Database | Managed Postgres, `DATABASE_URL` |
 | Files | Persistent volume at `/app/storage` (`STORAGE_DIR`) |
-| Env | `DATABASE_URL`, `APP_URL`, `SENTRA_URL`, `SENTRA_API_KEY`, `SENTRA_CLIENT_ID`, `SESSION_HOURS`, `MAX_UPLOAD_BYTES`, `RATE_LIMIT_*` |
+| Env | `DATABASE_URL`, `APP_URL`, `SENTRA_URL`, `SENTRA_API_KEY`, `SENTRA_CLIENT_ID`, `SENTRA_CLIENT_SECRET` (optional), `SESSION_HOURS`, `MAX_UPLOAD_BYTES`, `RATE_LIMIT_*` |
 | Once per environment | `npm run sentra:setup` (from a machine with the env set) |
 | Daily | `npm run maintenance` (cron or scheduled task) |
 | Proxy | Body limit above `MAX_UPLOAD_BYTES` |

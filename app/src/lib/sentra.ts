@@ -54,6 +54,7 @@ export async function exchangeCode(code: string, codeVerifier: string): Promise<
       redirect_uri: c.redirectUri,
       client_id: c.clientId,
       code_verifier: codeVerifier,
+      ...(c.clientSecret ? { client_secret: c.clientSecret } : {}),
     }),
     cache: "no-store",
   });
@@ -87,7 +88,7 @@ export async function revokeRefreshToken(token: string) {
   await fetch(`${c.url}/oauth/revoke`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ token, client_id: c.clientId }),
+    body: new URLSearchParams({ token, client_id: c.clientId, ...(c.clientSecret ? { client_secret: c.clientSecret } : {}) }),
   }).catch(() => undefined);
 }
 

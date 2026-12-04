@@ -17,6 +17,16 @@ dnotes runs as one Docker image with a managed PostgreSQL database. Sign-in come
 
 Database migrations run when the container starts.
 
+## SENTRA service
+
+| Item | Value |
+|---|---|
+| Callback (redirect) URI | `<APP_URL>/auth/callback` |
+| Post sign-out URI | `<APP_URL>/` |
+| Client type | Public with PKCE (no secret). If the service has a secret, set `SENTRA_CLIENT_SECRET` |
+
+`APP_URL` must be the public URL exactly. dnotes builds every sign-in redirect from it, never from the address the container listens on.
+
 ## Environment
 
 | Variable | Purpose | Default |
@@ -26,6 +36,7 @@ Database migrations run when the container starts.
 | `SENTRA_URL` | SENTRA base URL | Required |
 | `SENTRA_API_KEY` | SENTRA admin token (`snt_…`): setup and member lookup by email | Required |
 | `SENTRA_CLIENT_ID` | SENTRA service id | `dnotes` |
+| `SENTRA_CLIENT_SECRET` | Client secret, only when the SENTRA service has one | Empty |
 | `SESSION_HOURS` | Session length after sign-in | `12` |
 | `STORAGE_DIR` | Attachment folder | `./storage` |
 | `MAX_UPLOAD_BYTES` | Upload limit | 25 MB |

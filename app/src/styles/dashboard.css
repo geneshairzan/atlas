@@ -14,14 +14,15 @@
 .dash-sub { display: block; color: var(--dn-fg-light); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 .dash-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 
-.dash-btn {
+/* Buttons are <Link>s here, so these selectors need to beat `.dash a` above. */
+.dash .dash-btn {
   display: inline-flex; align-items: center; height: 32px; padding: 0 12px;
   border: 1px solid var(--dn-border-strong); border-radius: 6px;
   background: var(--dn-surface); color: var(--dn-fg); font-size: 12px; font-weight: 500; white-space: nowrap;
 }
-.dash-btn:hover { border-color: var(--dn-fg-light); color: var(--dn-fg); }
-.dash-btn--primary { background: var(--dn-primary); border-color: var(--dn-primary); color: #fff; }
-.dash-btn--primary:hover { background: var(--dn-accent); border-color: var(--dn-accent); color: #fff; }
+.dash .dash-btn:hover { border-color: var(--dn-fg-light); color: var(--dn-fg); }
+.dash .dash-btn--primary { background: var(--dn-primary); border-color: var(--dn-primary); color: #fff; }
+.dash .dash-btn--primary:hover { background: var(--dn-accent); border-color: var(--dn-accent); color: #fff; }
 
 /* Summary */
 .dash-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 28px 0 8px; background: var(--dn-border); border: 1px solid var(--dn-border); border-radius: 8px; overflow: hidden; }

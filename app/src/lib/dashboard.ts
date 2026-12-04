@@ -34,6 +34,18 @@ export type DashboardData = {
 const authorLabel = (email: string | null, tokenName: string | null, type: string) =>
   type === "token" ? `key:${tokenName ?? "revoked"}` : email ?? "system";
 
+/**
+ * postgres.js parses timestamps into Date objects, but drizzle's postgres-js driver
+ * replaces those parsers with identity ones (see drizzle-orm/postgres-js/driver.js).
+ * Columns are decoded back to Date by drizzle, raw SQL expressions such as `max(...)`
+ * are not: they arrive as strings. `sql<Date>` only types them, so normalise here.
+ */
+const toDate = (v: Date | string | null): Date | null => {
+  if (v == null) return null;
+  const d = v instanceof Date ? v : new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+
 /** Everything the /[username] dashboard shows, scoped to the workspaces this user belongs to. */
 export async function getDashboard(userId: string): Promise<DashboardData> {
   const rows = await db
@@ -55,7 +67,7 @@ export async function getDashboard(userId: string): Promise<DashboardData> {
         workspaceId: changesets.workspaceId,
         total: sql<number>`count(*)::int`,
         pending: sql<number>`count(*) filter (where ${changesets.status} = 'pending')::int`,
-        last: sql<Date | null>`max(${changesets.createdAt})`,
+        last: sql<Date | string | null>`max(${changesets.createdAt})`,
       })
       .from(changesets)
       .where(inArray(changesets.workspaceId, ids))
@@ -64,7 +76,7 @@ export async function getDashboard(userId: string): Promise<DashboardData> {
       .select({
         workspaceId: pages.workspaceId,
         total: sql<number>`count(*)::int`,
-        last: sql<Date | null>`max(${pages.updatedAt})`,
+        last: sql<Date | string | null>`max(${pages.updatedAt})`,
       })
       .from(pages)
       .where(and(inArray(pages.workspaceId, ids), isNull(pages.deletedAt)))
@@ -97,13 +109,14 @@ export async function getDashboard(userId: string): Promise<DashboardData> {
     if (!w) continue;
     w.changesets = a.total;
     w.pending = a.pending;
-    w.lastActivity = a.last ?? null;
+    w.lastActivity = toDate(a.last);
   }
   for (const p of pageAgg) {
     const w = byId.get(p.workspaceId);
     if (!w) continue;
     w.pages = p.total;
-    if (p.last && (!w.lastActivity || p.last > w.lastActivity)) w.lastActivity = p.last;
+    const last = toDate(p.last);
+    if (last && (!w.lastActivity || last > w.lastActivity)) w.lastActivity = last;
   }
 
   const reviewerIds = new Set(base.filter((w) => roleAtLeast(w.role, "reviewer")).map((w) => w.id));

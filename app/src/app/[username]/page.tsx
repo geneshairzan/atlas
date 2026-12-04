@@ -19,9 +19,13 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   return profile ? { title: `${profile.name} (@${profile.username})` } : { title: "Dashboard" };
 }
 
-const fmt = (d: Date | null) => {
+const fmt = (d: Date | string | null) => {
   if (!d) return "—";
-  return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(d) + " UTC";
+  // A raw SQL aggregate can arrive as an unparsed timestamp string; Intl.format
+  // throws "Invalid time value" for those, so coerce and check first.
+  const date = d instanceof Date ? d : new Date(d);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(date) + " UTC";
 };
 
 export default async function UserDashboardPage({ params }: { params: Promise<Params> }) {

@@ -1,0 +1,28 @@
+---
+title: User guide
+---
+
+How people use dnotes: sign in, set up workspaces, read, review and audit.
+
+## Sign-in
+
+dnotes uses SENTRA single sign-on. It stores no passwords.
+
+| SENTRA grant (service `dnotes`) | Effect in dnotes |
+|---|---|
+| Any account that signs in | Can be added to workspaces |
+| Permission `workspace:create` | Can create workspaces (role `member` has it by default) |
+| Permission `platform:admin` | Opens `/admin`: users, pending invites, deleted workspaces |
+
+- A dnotes session lasts 12 hours by default.
+- **Account** lists your active sessions; you can end any of them.
+- **Sign out** also ends your SENTRA session.
+
+## Pages in this guide
+
+| Page | Covers |
+|---|---|
+| [[guide/workspaces]] | Create, visibility, slug, members, roles, groups, delete |
+| [[guide/reading]] | Navigation, search, glossary tooltips, history |
+| [[guide/review]] | Review switch, diff view, decisions, self-approval |
+| [[guide/audit]] | What is logged, filters, export |

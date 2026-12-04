@@ -152,6 +152,7 @@ export default async function Home() {
           <a href="#features">Features</a>
           <a href="#agents">Agents</a>
           <a href="#workspaces">Workspaces</a>
+          <a href="/docs">Docs</a>
         </nav>
         <div className="lp-header__auth">
           {user ? (
@@ -328,7 +329,11 @@ export default async function Home() {
       <footer className="lp-footer">
         <span className="lp-brand"><span className="lp-brand__mark">dn</span>dnotes</span>
         <span className="lp-muted">Knowledge workspaces maintained through an API.</span>
-        <a href="/api/v1/openapi.json">OpenAPI</a>
+        <nav className="lp-footer__links">
+          <a href="/docs">Docs</a>
+          <a href="/api/docs">API reference</a>
+          <a href="/api/v1/openapi.json">OpenAPI</a>
+        </nav>
       </footer>
     </div>
   );

@@ -265,7 +265,8 @@
   background: radial-gradient(closest-side, rgba(190, 249, 117, .35), transparent); filter: blur(10px); animation: lp-breathe 6s ease-in-out infinite; }
 .lp-footer { max-width: var(--lp-max); margin: 0 auto; padding: 2rem 1.5rem 3rem; display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: center;
   border-top: 1px solid var(--lp-line); font-size: .85rem; }
-.lp-footer a { color: var(--lp-fg-2); margin-left: auto; text-decoration: none; }
+.lp-footer__links { display: flex; gap: 1.4rem; margin-left: auto; }
+.lp-footer a { color: var(--lp-fg-2); text-decoration: none; }
 .lp-footer a:hover { color: var(--lp-lime); }
 
 /* Reveal on scroll (only when JS is running, so content never hides without it) */

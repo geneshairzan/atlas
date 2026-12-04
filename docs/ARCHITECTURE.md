@@ -149,7 +149,9 @@ Base `/api/v1/w/{slug}`. JSON errors: `{error:{code,message,details}}`. Auth: `A
 | GET | `/changesets?status=` | read | List |
 | GET | `/changesets/{number}` | read | Status, decision note, `previewChangeset` |
 | GET | `/audit` | (member >= reviewer, session or token with read) | Filters: actor, action, path, from, to; `?format=csv|json` export |
-| GET | `/api/v1/openapi.json` | public | OpenAPI 3.1 |
+| GET | `/api/v1/openapi.json` | public | OpenAPI 3.1 (spec in `src/lib/openapi.ts`) |
+| GET | `/api/docs` | public | API reference page rendered from the same spec |
+| GET | `/docs/…` | public | Product docs: `src/content/docs/*.md` plus two skill references, prerendered at build (`src/lib/docs.ts`) |
 
 ## 7. Ownership (parallel build)
 

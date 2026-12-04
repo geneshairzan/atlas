@@ -1,15 +1,16 @@
 # BACKLOG
 
-Agreed work that is not implemented yet. One section per item. When an item ships,
-mark it done here or remove it.
+Agreed work for ATLAS. New items start as `pending`; shipped items stay for the record.
 
 ---
 
 ## UI-1 — Make workspaces the dashboard
 
-**Status:** pending · design agreed 2026-12-05
-**Area:** dashboard (`src/app/[username]/page.tsx`, `src/lib/dashboard.ts`,
-`src/app/admin/_components/TopBar.tsx`, `src/styles/dashboard.css`)
+**Status:** done · implemented 2026-12-05
+**Area:** dashboard (`src/app/[username]/page.tsx`, `src/app/[username]/[workspace]/page.tsx`,
+`src/app/[username]/_components/DashboardUI.tsx`, `src/lib/dashboard.ts`,
+`src/lib/format.ts`, `src/app/admin/_components/TopBar.tsx`, `AvatarMenu.tsx`,
+`src/styles/dashboard.css`, `src/styles/admin.css`)
 
 ### Problem
 
@@ -59,23 +60,32 @@ Recommendation: option 1.
 
 ### Acceptance
 
-- [ ] Header shows logo | `Workspace` with a pending badge only when count > 0,
+- [x] Header shows logo | `Workspace` with a pending badge only when count > 0,
       and an avatar menu with account and sign out.
-- [ ] `New workspace` appears in the workspace-list header, not the global header.
-- [ ] `/[username]` lists workspaces; no global pending table or global recent feed.
-- [ ] Clicking a workspace opens a detail with settings links, that workspace's
+- [x] `New workspace` appears in the workspace-list header, not the global header.
+- [x] `/[username]` lists workspaces; no global pending table or global recent feed.
+- [x] Clicking a workspace opens a detail with settings links, that workspace's
       pending review, that workspace's recent changes and `View workspace`.
-- [ ] Pending counts only include changesets the user may review.
-- [ ] Mobile: header collapses to logo + avatar; workspace list is one column.
-- [ ] Another user's `/[username]` stays 404 unless the viewer is a platform admin.
+- [x] Pending counts only include changesets the user may review.
+- [x] Mobile: header collapses to logo + avatar; workspace list is one column.
+- [x] Another user's `/[username]` stays 404 unless the viewer is a platform admin.
+
+### Shipped as
+
+- `GET /[username]` — workspace list with a compact global stats strip.
+- `GET /[username]/[workspace]` — detail with counts, pending review, recent
+  changes and manage links. Old workspace slugs redirect here.
+- Top bar — `ATLAS / Workspace` with pending badge; avatar menu (client component)
+  closes on outside click and Escape.
+- Decisions: the global stats strip stayed; the list is the landing page; the
+  header label is a link, not a switcher yet.
 
 ### Open questions
 
-- Keep the global stats tiles? If yes, where?
-- Does the detail live only under `/[username]`, or should `/w/<slug>` show it to
-  members too?
-- Is the workspace list or the last workspace the landing page after sign-in?
-- Should `logo | Workspace` become a workspace switcher now, or stay a label?
+- Keep the global stats tiles? If yes, where? — kept above the list.
+- Does the detail live only under `/[username]`? — yes; `/w/<slug>` stays the reader.
+- Is the workspace list or the last workspace the landing page after sign-in? — list.
+- Should `logo | Workspace` become a workspace switcher now, or stay a label? — later.
 
 ### Related
 

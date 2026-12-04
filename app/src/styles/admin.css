@@ -7,6 +7,41 @@
 .dn-topbar__brand { font-weight: 700; font-size: .9rem; }
 .dn-topbar__who { color: var(--dn-fg-light); font-size: .7rem; }
 .dn-topbar__spacer { flex: 1; }
+.dn-topbar__divider { color: var(--dn-fg-lighter); font-size: .72rem; }
+.dn-topbar__section { display: inline-flex; align-items: center; gap: .4rem; color: var(--dn-header-fg); }
+.dn-topbar__section:hover { color: var(--dn-accent); }
+.dn-topbar__badge {
+  display: inline-grid; place-items: center; min-width: 1.1rem; height: 1.1rem; padding: 0 .28rem;
+  border-radius: 999px; background: var(--dn-warn-bg); color: var(--dn-warn);
+  font-size: .6rem; font-weight: 700; line-height: 1;
+}
+
+/* Account menu */
+.dn-avatar { position: relative; display: flex; }
+.dn-avatar__btn {
+  display: grid; place-items: center; width: 1.9rem; height: 1.9rem; padding: 0;
+  border: 1px solid var(--dn-border-strong); border-radius: 50%;
+  background: var(--dn-surface); color: var(--dn-fg);
+  font: inherit; font-size: .7rem; font-weight: 700; cursor: pointer;
+}
+.dn-avatar__btn:hover { border-color: var(--dn-accent); color: var(--dn-accent); }
+.dn-avatar__menu {
+  position: absolute; right: 0; top: calc(100% + .5rem); z-index: 60;
+  min-width: 13rem; padding: .35rem;
+  border: 1px solid var(--dn-border-strong); border-radius: var(--dn-radius);
+  background: var(--dn-bg-soft); box-shadow: var(--dn-shadow);
+}
+.dn-avatar__who { display: grid; gap: .1rem; padding: .4rem .5rem .5rem; margin-bottom: .25rem; border-bottom: 1px solid var(--dn-border); }
+.dn-avatar__who strong { color: var(--dn-fg); font-size: .72rem; font-weight: 600; }
+.dn-avatar__who span { color: var(--dn-fg-light); font-size: .64rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dn-topbar .dn-avatar__menu a,
+.dn-avatar__signout {
+  display: block; width: 100%; padding: .35rem .5rem; border: 0; border-radius: 4px;
+  background: none; color: var(--dn-fg); font: inherit; font-size: .72rem; text-align: left; cursor: pointer;
+}
+.dn-topbar .dn-avatar__menu a:hover,
+.dn-avatar__signout:hover { background: var(--dn-surface); color: var(--dn-accent); }
+.dn-avatar__menu form { margin: 0; }
 .dn-linkbtn { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; color: var(--dn-link); }
 .dn-form { display: block; }
 .dn-form-inline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem; }

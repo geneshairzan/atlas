@@ -1,26 +1,36 @@
 import Link from "next/link";
 import { getSessionUser } from "@/lib/auth";
+import { countPendingReviews } from "@/lib/dashboard";
 import { AtlasBrand } from "@/components/brand/Logo";
+import { AvatarMenu } from "./AvatarMenu";
 import "@/styles/admin.css";
 
-/** Header for platform pages (home, dashboard, new workspace, admin). Workspace pages use the reader shell. */
+/** Header for platform pages (dashboard, new workspace, account, admin). Workspace pages use the reader shell. */
 export async function TopBar() {
   const user = await getSessionUser();
+  const pending = user ? await countPendingReviews(user.id) : 0;
+  const dashboardHref = user?.username ? `/${user.username}` : "/account";
+  const initial = user ? (user.name || user.email || "?").slice(0, 1).toUpperCase() : "";
+
   return (
     <header className="dn-topbar">
       <AtlasBrand className="dn-topbar__brand" markSize={18} />
+      {user && (
+        <>
+          <span className="dn-topbar__divider" aria-hidden="true">/</span>
+          <Link href={dashboardHref} className="dn-topbar__section">
+            Workspace
+            {pending > 0 && (
+              <span className="dn-topbar__badge" title={`${pending} pending review${pending === 1 ? "" : "s"}`}>
+                {pending}
+              </span>
+            )}
+          </Link>
+        </>
+      )}
       <span className="dn-topbar__spacer" />
       {user ? (
-        <>
-          {user.canCreateWorkspace && <Link href="/new">New workspace</Link>}
-          <Link href={user.username ? `/${user.username}` : "/account"}>Dashboard</Link>
-          <Link href="/account">Account</Link>
-          {user.isPlatformAdmin && <Link href="/admin">Admin</Link>}
-          <span className="dn-topbar__who" title={user.email}>{user.name}</span>
-          <form action="/logout" method="post">
-            <button type="submit" className="dn-linkbtn">Sign out</button>
-          </form>
-        </>
+        <AvatarMenu initial={initial} name={user.name} email={user.email} admin={user.isPlatformAdmin} />
       ) : (
         <Link href="/login">Sign in</Link>
       )}

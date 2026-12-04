@@ -27,6 +27,15 @@ export type PendingItem = {
 export type DashboardData = {
   workspaces: DashboardWorkspace[];
   totals: { workspaces: number; pages: number; pending: number; changesets: number };
+};
+
+export type WorkspaceDetail = {
+  workspace: Workspace;
+  role: Role;
+  pages: number;
+  changesets: number;
+  pendingCount: number;
+  lastActivity: Date | null;
   pending: PendingItem[];
   recent: PendingItem[];
 };
@@ -46,6 +55,51 @@ const toDate = (v: Date | string | null): Date | null => {
   return Number.isNaN(d.getTime()) ? null : d;
 };
 
+/** Latest changesets across a set of workspaces, with the author label pieces. */
+async function changesetFeed(workspaceIds: string[], opts: { limit: number; status?: "pending" }) {
+  return db
+    .select({
+      id: changesets.id,
+      workspaceId: changesets.workspaceId,
+      number: changesets.number,
+      message: changesets.message,
+      status: changesets.status,
+      createdAt: changesets.createdAt,
+      authorType: changesets.authorType,
+      email: users.email,
+      tokenName: apiTokens.name,
+      wsName: workspaces.name,
+      wsSlug: workspaces.slug,
+    })
+    .from(changesets)
+    .innerJoin(workspaces, eq(workspaces.id, changesets.workspaceId))
+    .leftJoin(users, eq(users.id, changesets.authorUserId))
+    .leftJoin(apiTokens, eq(apiTokens.id, changesets.authorTokenId))
+    .where(
+      and(
+        inArray(changesets.workspaceId, workspaceIds),
+        isNull(workspaces.deletedAt),
+        opts.status ? eq(changesets.status, opts.status) : undefined,
+      ),
+    )
+    .orderBy(desc(changesets.createdAt))
+    .limit(opts.limit);
+}
+
+type FeedRow = Awaited<ReturnType<typeof changesetFeed>>[number];
+
+const toItem = (f: FeedRow): PendingItem => ({
+  id: f.id,
+  workspaceId: f.workspaceId,
+  number: f.number,
+  message: f.message,
+  status: f.status,
+  createdAt: f.createdAt,
+  authorLabel: authorLabel(f.email, f.tokenName, f.authorType),
+  workspaceName: f.wsName,
+  workspaceSlug: f.wsSlug,
+});
+
 /** Everything the /[username] dashboard shows, scoped to the workspaces this user belongs to. */
 export async function getDashboard(userId: string): Promise<DashboardData> {
   const rows = await db
@@ -56,12 +110,12 @@ export async function getDashboard(userId: string): Promise<DashboardData> {
     .orderBy(asc(workspaces.name));
 
   const base = rows.map((r) => ({ ...r.ws, role: r.role, pending: 0, pages: 0, changesets: 0, lastActivity: null as Date | null }));
-  if (!base.length) return { workspaces: [], totals: { workspaces: 0, pages: 0, pending: 0, changesets: 0 }, pending: [], recent: [] };
+  if (!base.length) return { workspaces: [], totals: { workspaces: 0, pages: 0, pending: 0, changesets: 0 } };
 
   const ids = base.map((w) => w.id);
   const byId = new Map(base.map((w) => [w.id, w]));
 
-  const [csAgg, pageAgg, feed] = await Promise.all([
+  const [csAgg, pageAgg] = await Promise.all([
     db
       .select({
         workspaceId: changesets.workspaceId,
@@ -81,27 +135,6 @@ export async function getDashboard(userId: string): Promise<DashboardData> {
       .from(pages)
       .where(and(inArray(pages.workspaceId, ids), isNull(pages.deletedAt)))
       .groupBy(pages.workspaceId),
-    db
-      .select({
-        id: changesets.id,
-        workspaceId: changesets.workspaceId,
-        number: changesets.number,
-        message: changesets.message,
-        status: changesets.status,
-        createdAt: changesets.createdAt,
-        authorType: changesets.authorType,
-        email: users.email,
-        tokenName: apiTokens.name,
-        wsName: workspaces.name,
-        wsSlug: workspaces.slug,
-      })
-      .from(changesets)
-      .innerJoin(workspaces, eq(workspaces.id, changesets.workspaceId))
-      .leftJoin(users, eq(users.id, changesets.authorUserId))
-      .leftJoin(apiTokens, eq(apiTokens.id, changesets.authorTokenId))
-      .where(and(inArray(changesets.workspaceId, ids), isNull(workspaces.deletedAt)))
-      .orderBy(desc(changesets.createdAt))
-      .limit(24),
   ]);
 
   for (const a of csAgg) {
@@ -119,20 +152,6 @@ export async function getDashboard(userId: string): Promise<DashboardData> {
     if (last && (!w.lastActivity || last > w.lastActivity)) w.lastActivity = last;
   }
 
-  const reviewerIds = new Set(base.filter((w) => roleAtLeast(w.role, "reviewer")).map((w) => w.id));
-  const toItem = (f: (typeof feed)[number]): PendingItem => ({
-    id: f.id,
-    workspaceId: f.workspaceId,
-    number: f.number,
-    message: f.message,
-    status: f.status,
-    createdAt: f.createdAt,
-    authorLabel: authorLabel(f.email, f.tokenName, f.authorType),
-    workspaceName: f.wsName,
-    workspaceSlug: f.wsSlug,
-  });
-  const items = feed.map(toItem);
-
   return {
     workspaces: base,
     totals: {
@@ -141,7 +160,72 @@ export async function getDashboard(userId: string): Promise<DashboardData> {
       pending: base.filter((w) => roleAtLeast(w.role, "reviewer")).reduce((n, w) => n + w.pending, 0),
       changesets: base.reduce((n, w) => n + w.changesets, 0),
     },
-    pending: items.filter((i) => i.status === "pending" && reviewerIds.has(i.workspaceId)).slice(0, 12),
-    recent: items.slice(0, 12),
   };
+}
+
+/** One workspace's detail for /[username]/[workspace]. Null when the user is not a member. */
+export async function getWorkspaceDetail(userId: string, slug: string): Promise<WorkspaceDetail | null> {
+  const [row] = await db
+    .select({ ws: workspaces, role: members.role })
+    .from(members)
+    .innerJoin(workspaces, eq(workspaces.id, members.workspaceId))
+    .where(and(eq(members.userId, userId), eq(workspaces.slug, slug), isNull(workspaces.deletedAt)))
+    .limit(1);
+  if (!row) return null;
+
+  const id = row.ws.id;
+  const canReview = roleAtLeast(row.role, "reviewer");
+
+  const [csAgg, pageAgg, recent, pending] = await Promise.all([
+    db
+      .select({
+        total: sql<number>`count(*)::int`,
+        pending: sql<number>`count(*) filter (where ${changesets.status} = 'pending')::int`,
+        last: sql<Date | string | null>`max(${changesets.createdAt})`,
+      })
+      .from(changesets)
+      .where(eq(changesets.workspaceId, id)),
+    db
+      .select({
+        total: sql<number>`count(*)::int`,
+        last: sql<Date | string | null>`max(${pages.updatedAt})`,
+      })
+      .from(pages)
+      .where(and(eq(pages.workspaceId, id), isNull(pages.deletedAt))),
+    changesetFeed([id], { limit: 12 }),
+    canReview ? changesetFeed([id], { limit: 12, status: "pending" }) : Promise.resolve([]),
+  ]);
+
+  const cs = csAgg[0];
+  const lastChange = toDate(cs?.last ?? null);
+  const lastPage = toDate(pageAgg[0]?.last ?? null);
+
+  return {
+    workspace: row.ws,
+    role: row.role,
+    pages: pageAgg[0]?.total ?? 0,
+    changesets: cs?.total ?? 0,
+    pendingCount: cs?.pending ?? 0,
+    lastActivity: lastChange && lastPage ? (lastChange > lastPage ? lastChange : lastPage) : lastChange ?? lastPage,
+    pending: pending.map(toItem),
+    recent: recent.map(toItem),
+  };
+}
+
+/** Pending changesets the user can decide, across every workspace they review. Used by the header badge. */
+export async function countPendingReviews(userId: string): Promise<number> {
+  const [r] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(changesets)
+    .innerJoin(members, eq(members.workspaceId, changesets.workspaceId))
+    .innerJoin(workspaces, eq(workspaces.id, changesets.workspaceId))
+    .where(
+      and(
+        eq(changesets.status, "pending"),
+        eq(members.userId, userId),
+        inArray(members.role, ["owner", "admin", "reviewer"]),
+        isNull(workspaces.deletedAt),
+      ),
+    );
+  return r?.n ?? 0;
 }

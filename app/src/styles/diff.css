@@ -1,0 +1,97 @@
+/* Review queue, changeset diff view (git-style), audit log. Uses --dn-* tokens from globals.css. */
+
+/* Tabs, pager, segmented toggle */
+.dn-tabs { display: flex; gap: .2rem; flex-wrap: wrap; border-bottom: 1px solid var(--dn-border); }
+.dn-tabs a { padding: .4rem .8rem; color: var(--dn-fg-light); border-bottom: .12rem solid transparent; margin-bottom: -1px; }
+.dn-tabs a[aria-current="page"] { color: var(--dn-fg); border-bottom-color: var(--dn-primary); font-weight: 700; }
+.dn-pager { display: flex; gap: 1rem; align-items: center; justify-content: center; margin: 1rem 0; }
+.dn-seg { display: inline-flex; border: 1px solid var(--dn-border); border-radius: var(--dn-radius); overflow: hidden; }
+.dn-seg button { border: 0; background: transparent; color: var(--dn-fg-light); font: inherit; font-size: .7rem; padding: .2rem .7rem; cursor: pointer; }
+.dn-seg button + button { border-left: 1px solid var(--dn-border); }
+.dn-seg button[aria-pressed="true"] { background: var(--dn-primary); color: var(--dn-primary-fg); }
+
+/* Review queue */
+.dn-queue__bar { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; margin: 1rem 0; }
+.dn-queue__filter { display: flex; gap: .5rem; align-items: center; }
+.dn-queue__filter .dn-select { width: auto; min-width: 10rem; }
+.dn-queue td:first-child { white-space: nowrap; }
+
+/* Changeset header */
+.dn-cs__crumbs { margin-bottom: .4rem; }
+.dn-cs__title { color: var(--dn-fg); font-size: 1.2rem; font-weight: 400; margin-bottom: .5rem; }
+.dn-cs__num { color: var(--dn-fg-lighter); font-weight: 300; }
+.dn-cs__body { white-space: pre-wrap; font-family: var(--dn-font); font-size: .75rem; color: var(--dn-fg-light); margin: 0 0 .6rem; }
+.dn-cs__meta { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; font-size: .7rem; color: var(--dn-fg-light); }
+.dn-cs__note { margin: .3rem 0 0; white-space: pre-wrap; }
+.dn-review-actions { margin: 1rem 0; display: grid; gap: .5rem; }
+.dn-review-actions__row { display: flex; gap: .5rem; flex-wrap: wrap; }
+.dn-review-actions__form { display: grid; gap: .4rem; max-width: 36rem; }
+.dn-review-actions__form .dn-btn { justify-self: start; }
+
+/* Layout: file list sidebar + diffs */
+.dn-cs__layout { display: grid; grid-template-columns: 14rem minmax(0, 1fr); gap: 1rem; align-items: start; margin-top: 1rem; }
+.dn-cs__filelist { position: sticky; top: calc(var(--dn-header-h) + .5rem); max-height: calc(100vh - var(--dn-header-h) - 1rem); overflow: auto;
+  border: 1px solid var(--dn-border); border-radius: var(--dn-radius); font-size: .65rem; }
+.dn-cs__filelist ul { list-style: none; margin: 0; padding: .3rem 0; }
+.dn-cs__filelist a { display: flex; align-items: center; gap: .4rem; padding: .2rem .6rem; color: var(--dn-fg); }
+.dn-cs__filelist a:hover { background: var(--dn-bg-soft); }
+.dn-cs__filename { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--dn-mono); }
+@media (max-width: 60em) {
+  .dn-cs__layout { grid-template-columns: 1fr; }
+  .dn-cs__filelist { position: static; max-height: none; }
+}
+
+/* Kind marker (A/M/D/R/G) */
+.dn-kind { display: inline-grid; place-items: center; width: 1.1rem; height: 1.1rem; border-radius: .15rem; font: 700 .55rem/1 var(--dn-mono); flex: none; color: #fff; }
+.dn-kind--added { background: var(--dn-ok); }
+.dn-kind--modified { background: var(--dn-warn); }
+.dn-kind--deleted { background: var(--dn-danger); }
+.dn-kind--moved { background: var(--dn-info); }
+.dn-kind--group { background: var(--dn-primary); }
+.dn-add-count { color: var(--dn-ok); font-weight: 700; }
+.dn-del-count { color: var(--dn-danger); font-weight: 700; }
+.dn-file__stats { font-family: var(--dn-mono); font-size: .65rem; white-space: nowrap; }
+
+/* File block */
+.dn-cs-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: .6rem; }
+.dn-file { border: 1px solid var(--dn-border); border-radius: var(--dn-radius); margin-bottom: 1rem; background: var(--dn-bg); scroll-margin-top: calc(var(--dn-header-h) + .5rem); }
+.dn-file__head { position: sticky; top: var(--dn-header-h); z-index: 2; display: flex; align-items: center; gap: .5rem; padding: .4rem .6rem;
+  background: var(--dn-bg-soft); border-bottom: 1px solid var(--dn-border); border-radius: var(--dn-radius) var(--dn-radius) 0 0; font-size: .7rem; }
+.dn-file__head .dn-btn { margin-left: auto; }
+.dn-file__collapse { border: 0; background: transparent; color: var(--dn-fg-light); cursor: pointer; font: inherit; padding: 0 .2rem; }
+.dn-file__path { font-family: var(--dn-mono); font-size: .7rem; overflow-wrap: anywhere; }
+.dn-file__banner { margin: .5rem .6rem; }
+.dn-file__summary { padding: .8rem; color: var(--dn-fg-light); font-size: .7rem; }
+.dn-file__preview { padding: .8rem 1.2rem; }
+
+/* Diff table */
+.dn-diff-scroll { overflow-x: auto; }
+.dn-diff { width: 100%; border-collapse: collapse; font: .65rem/1.5 var(--dn-mono); tab-size: 4; }
+.dn-diff--split { table-layout: fixed; }
+.dn-diff--split col, .dn-diff--split .dn-diff__num { width: 2.6rem; }
+.dn-diff td { padding: 0 .5rem; vertical-align: top; }
+.dn-diff__num { width: 1%; min-width: 2.4rem; text-align: right; color: var(--dn-fg-lighter); user-select: none; white-space: nowrap; border-right: 1px solid var(--dn-border); }
+.dn-diff__code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.dn-diff__sign { display: inline-block; width: 1em; user-select: none; color: var(--dn-fg-lighter); }
+.dn-diff__row--add, .dn-diff__cell--add { background: var(--dn-add-bg); }
+.dn-diff__row--del, .dn-diff__cell--del { background: var(--dn-del-bg); }
+.dn-diff__row--add .dn-diff__num { background: var(--dn-add-strong); color: var(--dn-fg-light); }
+.dn-diff__row--del .dn-diff__num { background: var(--dn-del-strong); color: var(--dn-fg-light); }
+.dn-diff__cell--empty { background: var(--dn-bg-soft); }
+.dn-diff__row--add .dn-diff__word, .dn-diff__cell--add .dn-diff__word { background: var(--dn-add-strong); border-radius: .1rem; }
+.dn-diff__row--del .dn-diff__word, .dn-diff__cell--del .dn-diff__word { background: var(--dn-del-strong); border-radius: .1rem; }
+.dn-diff__hunk td { background: var(--dn-info-bg); color: var(--dn-fg-light); padding: .15rem .6rem; }
+.dn-diff__gap td { background: var(--dn-bg-soft); padding: 0; }
+.dn-diff__gap button { width: 100%; border: 0; background: transparent; color: var(--dn-link); font: inherit; padding: .2rem; cursor: pointer; text-align: left; padding-left: .6rem; }
+.dn-diff__gap button:hover { background: var(--dn-info-bg); }
+
+/* Audit log */
+.dn-audit__filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0 .8rem; align-items: end; }
+.dn-audit__filter-actions { display: flex; gap: .4rem; margin-bottom: .9rem; }
+.dn-audit__bar { display: flex; justify-content: space-between; align-items: center; margin: .4rem 0 .6rem; }
+.dn-audit__ts { white-space: nowrap; font-family: var(--dn-mono); }
+.dn-audit__detail summary { cursor: pointer; color: var(--dn-link); font-size: .65rem; }
+.dn-audit__json { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .3rem; }
+.dn-audit__json pre { margin: 0; padding: .4rem; background: var(--dn-code-bg); color: var(--dn-code-fg); border-radius: var(--dn-radius);
+  font-size: .6rem; max-height: 16rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 45em) { .dn-audit__json { grid-template-columns: 1fr; } }

@@ -1,0 +1,235 @@
+# dnotes API reference
+
+| Field | Value |
+|---|---|
+| Version | v1 |
+| Base URL | `https://<domain>/api/v1/w/{workspace}` (dev: `http://localhost:3100`) |
+| Format | JSON in and out, except uploads (multipart) and raw files |
+| Spec | `GET /api/v1/openapi.json` (OpenAPI 3.1, public) |
+| Contract | `docs/ARCHITECTURE.md` Section 5 and Section 6 |
+
+Examples below use:
+
+```bash
+export DN=http://localhost:3100/api/v1/w/acme-wiki
+export TOKEN=dn_xxxxxxxxxxxxxxxxxxxxxxxx
+```
+
+## 1. Authentication
+
+| Method | Use | How |
+|---|---|---|
+| API token | Agents and scripts | `Authorization: Bearer dn_…`. Created by a workspace admin under Settings, Tokens. Shown once |
+| Session cookie | Browser (signed-in member) | Set by `/login`. Same routes work |
+| Anonymous | Public workspaces only | Read routes only |
+
+| Token property | Values |
+|---|---|
+| Scopes | `read`, `write` (write does not imply read; grant both for agents) |
+| Group restriction | Optional list of groups; `""` = root. Writes outside the list return 403 |
+| Revoke | Admin revokes in Settings; takes effect at once |
+
+Private workspace without access returns **404**, never 401 or 403, so its existence is not revealed.
+
+## 2. Errors
+
+```json
+{ "error": { "code": "conflict", "message": "Base revision is stale", "details": [ { "path": "index", "expected": "6f1c…", "current": "a2b9…" } ] } }
+```
+
+| HTTP | `code` | Meaning |
+|---|---|---|
+| 400 | `invalid` | Bad body, path, frontmatter or file type |
+| 401 | `unauthorized` | Missing or invalid token |
+| 403 | `forbidden` | Missing scope, group restriction, self-approval blocked |
+| 404 | `not_found` | Not found or no access |
+| 409 | `conflict` | Stale `base_revision`, or path exists on create |
+| 413 | `too_large` | Upload above the size limit (default 25 MB) |
+| 500 | `internal` | Server error |
+
+## 3. Workspace
+
+### GET `/`
+
+Scope: read.
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" $DN
+```
+
+```json
+{ "name": "Acme Wiki", "slug": "acme-wiki", "visibility": "private", "require_review": true,
+  "schema_revision": "1b7e…", "index_revision": "6f1c…" }
+```
+
+### GET `/tree`
+
+Scope: read. Groups and live pages.
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" $DN/tree
+```
+
+## 4. Pages
+
+### GET `/pages/{path}`
+
+Scope: read. `path` is `page` or `group/page`. `?revision=<id>` returns an older revision.
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" $DN/pages/concepts/crop-zoning
+```
+
+```json
+{ "path": "concepts/crop-zoning", "title": "Crop Zoning", "revision_id": "a2b9…", "number": 4,
+  "content": "---\ntitle: Crop Zoning\n---\n…", "updated_at": "2026-12-04T09:12:00Z" }
+```
+
+### GET `/pages/{path}/history`
+
+Scope: read. Revisions, newest first.
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" $DN/pages/index/history
+```
+
+### GET `/search?q=&limit=`
+
+Scope: read. Full-text search over live pages. `snippet` contains `<mark>` highlights.
+
+```bash
+curl -s -G -H "Authorization: Bearer $TOKEN" --data-urlencode "q=crop yield" $DN/search
+```
+
+## 5. Attachments
+
+Files are stored **as is**. dnotes does not read, extract or OCR content.
+
+| Allowed | Types |
+|---|---|
+| Images | png, jpg, webp, gif |
+| Documents | pdf, docx, doc, xlsx, xls, csv, pptx, md, txt |
+
+### POST `/attachments`
+
+Scope: write. Multipart field `file`. Same file (SHA-256) in the same workspace returns the existing attachment.
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" -F "file=@proposal.pdf" $DN/attachments
+```
+
+```json
+{ "id": "3f2a…", "filename": "proposal.pdf", "mime": "application/pdf", "size": 482113,
+  "sha256": "9c1d…", "url": "/api/v1/w/acme-wiki/attachments/3f2a…/raw",
+  "markdown": "[proposal.pdf](att:3f2a…)" }
+```
+
+- Link from a page with `[label](att:<id>)`; embed images with `![alt](att:<id>)`.
+- Under review, an attachment is visible to readers only once a live page links it. Unlinked uploads are purged after 7 days.
+
+### GET `/attachments/{id}` and `/attachments/{id}/raw`
+
+Scope: read. Metadata, or the file bytes (`Content-Disposition`, `X-Content-Type-Options: nosniff`).
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" $DN/attachments/3f2a…
+curl -s -H "Authorization: Bearer $TOKEN" -o proposal.pdf $DN/attachments/3f2a…/raw
+```
+
+## 6. Changesets (all writes)
+
+A changeset is one atomic write: one or more operations and a message.
+
+### POST `/changesets`
+
+Scope: write. Header `Idempotency-Key` (recommended): a repeat with the same key returns the first result.
+
+```bash
+curl -s -X POST $DN/changesets \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 7d0c2c1e-ingest-paddy" \
+  -d @- <<'JSON'
+{
+  "message": "ingest: Paddy Monitoring Proposal",
+  "ops": [
+    { "op": "group.create", "group": "sources", "name": "Sources" },
+    { "op": "upsert", "path": "sources/paddy-proposal", "content": "---\ntitle: Paddy Monitoring Proposal\ntype: source\n---\n[proposal.pdf](att:3f2a…)\n", "base_revision": null },
+    { "op": "upsert", "path": "index", "content": "…", "base_revision": "6f1c…" }
+  ]
+}
+JSON
+```
+
+| Op | Fields | Notes |
+|---|---|---|
+| `upsert` | `path`, `content`, `base_revision` | `null` = create; 409 if the page exists |
+| `delete` | `path`, `base_revision` | History kept |
+| `move` | `path`, `new_path`, `base_revision` | History kept |
+| `group.create` | `group`, `name`, `description?` | |
+| `group.rename` | `group`, `name?`, `description?`, `new_group?` | Page paths follow |
+| `group.delete` | `group` | Must be empty after earlier ops |
+
+Response:
+
+```json
+{ "changeset": { "id": "…", "number": 42, "status": "applied", "message": "ingest: …" },
+  "revisions": [ { "path": "sources/paddy-proposal", "revision_id": "…", "number": 1 } ] }
+```
+
+| `status` | When |
+|---|---|
+| `applied` | Review off, or author is a human admin |
+| `pending` | Review on and author is a token. `revisions` is empty |
+
+### GET `/changesets?status=`
+
+Scope: read. `status`: `pending`, `applied`, `rejected`, `changes_requested`.
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" "$DN/changesets?status=pending"
+```
+
+### GET `/changesets/{number}`
+
+Scope: read. Status, decision note and per-file changes (`kind`, `path`, `oldContent`, `newContent`, `stale`).
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" $DN/changesets/42
+```
+
+## 7. Review flow
+
+| Step | Who | Where |
+|---|---|---|
+| 1. Submit changeset | Agent (token) | `POST /changesets` → `pending` |
+| 2. Open review | Reviewer (role reviewer, admin or owner) | `/{workspace}/_/review/{number}`: git-style diff, file list, unified or split view |
+| 3. Decide | Reviewer | Approve (applies atomically), Reject (reason required), Request changes (note) |
+| 4. Read decision | Agent | `GET /changesets/{number}` → `status`, `decision_note` |
+
+- **Stale base**: if a page changed after the agent read it, the review page flags it; approve returns 409. The agent re-reads and submits a new changeset.
+- **Self-approval**: the human who created the writing token cannot approve its changesets, unless the owner allows it in Settings.
+- **Review off**: changesets apply at once. Turning review off leaves existing pending changesets to be decided.
+- Decisions are made in the web UI (session), not with an agent token.
+
+## 8. Audit log
+
+### GET `/audit`
+
+Members with role reviewer or above (session), or a token with read scope. Append-only; every state change in the workspace is recorded.
+
+| Query | Filter |
+|---|---|
+| `actor` | User email or `token:<name>` |
+| `action` | e.g. `page.update`, `changeset.approve`, `workspace.visibility.change` |
+| `path` | Page path |
+| `from`, `to` | ISO dates |
+| `format` | `json` (default) or `csv` (export) |
+
+```bash
+curl -s -G -H "Authorization: Bearer $TOKEN" --data-urlencode "action=changeset.approve" $DN/audit
+curl -s -H "Authorization: Bearer $TOKEN" -o audit.csv "$DN/audit?format=csv&from=2026-12-01"
+```
+
+## 9. CLI
+
+The agent skill ships `app/skills/dnotes/dn`, a stdlib Python client for every route above. `dn --help` lists commands.

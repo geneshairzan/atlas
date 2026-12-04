@@ -1,0 +1,40 @@
+/* Root landing page (/). Uses --dn-* tokens from globals.css. */
+.dn-hero { background: var(--dn-primary); color: var(--dn-primary-fg); padding: 3rem 1rem 2.4rem; }
+.dn-hero__inner { max-width: 61rem; margin: 0 auto; }
+.dn-hero__title { color: inherit; font-size: 2rem; font-weight: 300; margin: 0 0 .6rem; }
+.dn-hero__pitch { font-size: 1rem; line-height: 1.5; max-width: 34rem; margin: 0 0 1.2rem; opacity: .95; }
+.dn-hero__actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.dn-hero__btn { border-color: var(--dn-primary-fg); color: var(--dn-primary-fg); }
+.dn-hero__btn:hover { background: rgba(255,255,255,.15); border-color: var(--dn-primary-fg); color: var(--dn-primary-fg); }
+.dn-hero__btn--primary { background: var(--dn-primary-fg); color: var(--dn-primary); }
+.dn-hero__btn--primary:hover { background: rgba(255,255,255,.85); color: var(--dn-primary); }
+.dn-hero__note { margin: 1rem 0 0; font-size: .7rem; opacity: .8; }
+
+.dn-landing h2 { margin-top: 2rem; }
+.dn-landing p { margin: .2rem 0 0; }
+
+.dn-steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: .8rem; }
+@media (max-width: 60rem) { .dn-steps { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 30rem) { .dn-steps { grid-template-columns: 1fr; } }
+.dn-step { display: flex; gap: .6rem; align-items: flex-start; }
+.dn-step p { color: var(--dn-fg-light); font-size: .75rem; }
+.dn-step__num { flex: none; width: 1.6rem; height: 1.6rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--dn-primary); color: var(--dn-primary-fg); font-weight: 700; font-size: .7rem; }
+
+.dn-features { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .8rem; }
+.dn-feature { transition: box-shadow .25s, border-color .25s; }
+.dn-feature:hover { box-shadow: var(--dn-shadow); border-color: transparent; }
+.dn-feature p { color: var(--dn-fg-light); font-size: .75rem; }
+
+.dn-connect { margin: 0 0 .8rem; padding-left: 1.2rem; }
+.dn-connect code, .dn-code { background: var(--dn-code-bg); color: var(--dn-code-fg); border-radius: var(--dn-radius); }
+.dn-connect code { padding: 0 .25rem; font-size: .85em; }
+.dn-code { padding: .8rem 1rem; overflow-x: auto; font-size: .7rem; line-height: 1.6; margin: 0; }
+
+.dn-landing__ws { scroll-margin-top: 1rem; padding-bottom: 2rem; }
+
+@media (max-width: 30rem) {
+  .dn-hero { padding: 2rem 1rem 1.6rem; }
+  .dn-hero__title { font-size: 1.6rem; }
+  .dn-hero__pitch { font-size: .85rem; }
+}

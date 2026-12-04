@@ -451,13 +451,22 @@ export async function submitChangeset(ws: Workspace, actor: Actor, input: Submit
       auth?.kind === "token" && auth.token.id === actor.id
         ? auth.token
         : (await db.select().from(apiTokens).where(eq(apiTokens.id, actor.id)).limit(1))[0];
-    if (!token || token.revokedAt || token.workspaceId !== ws.id) throw new ApiError(401, "unauthorized", "Invalid token");
+    if (!token || token.revokedAt) throw new ApiError(401, "unauthorized", "Invalid token");
     if (!token.scopes.includes("write")) throw new ApiError(403, "forbidden", "Token lacks 'write' scope");
-    if (token.groupScope) {
-      for (const [seq, op] of ops.entries())
-        for (const g of opGroups(op))
-          if (!token.groupScope.includes(g ?? ""))
-            throw new ApiError(403, "group_forbidden", `Token may not write to ${g ? `group '${g}'` : "the workspace root"}`, { seq, group: g });
+    if (token.workspaceId) {
+      // Workspace token: bound to one workspace and optionally to some groups.
+      if (token.workspaceId !== ws.id) throw new ApiError(401, "unauthorized", "Invalid token");
+      if (token.groupScope) {
+        for (const [seq, op] of ops.entries())
+          for (const g of opGroups(op))
+            if (!token.groupScope.includes(g ?? ""))
+              throw new ApiError(403, "group_forbidden", `Token may not write to ${g ? `group '${g}'` : "the workspace root"}`, { seq, group: g });
+      }
+    } else {
+      // User-level key: every workspace its owner can administer.
+      if (!token.userId) throw new ApiError(401, "unauthorized", "Invalid token");
+      const role = auth?.kind === "token" && auth.token.id === token.id ? auth.role : await getRole(ws.id, token.userId);
+      if (!roleAtLeast(role, "admin")) throw new ApiError(403, "forbidden", "Your role in this workspace cannot write with a key");
     }
     authorTokenId = token.id;
   } else if (actor.type === "user") {
@@ -547,8 +556,9 @@ export async function approveChangeset(ws: Workspace, reviewer: User, changesetI
     if (!w.allowSelfApproval) {
       let self = cs.authorType === "user" && cs.authorUserId === reviewer.id;
       if (cs.authorType === "token" && cs.authorTokenId) {
-        const [t] = await tx.select({ createdBy: apiTokens.createdBy }).from(apiTokens).where(eq(apiTokens.id, cs.authorTokenId)).limit(1);
-        self = t?.createdBy === reviewer.id;
+        const [t] = await tx.select({ createdBy: apiTokens.createdBy, userId: apiTokens.userId }).from(apiTokens).where(eq(apiTokens.id, cs.authorTokenId)).limit(1);
+        // Workspace tokens belong to their creator; user-level keys belong to their owner.
+        self = (t?.userId ?? t?.createdBy) === reviewer.id;
       }
       if (self) throw new ApiError(403, "self_approval", "You cannot approve a changeset written with your own token");
     }

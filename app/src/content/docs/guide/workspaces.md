@@ -43,19 +43,19 @@ Admins add members by email.
 
 ## Groups
 
-A group is a folder of pages with its own URL: `/<workspace>/<group>/<page>`.
+A group is a folder of pages with its own URL: `/w/<workspace>/<group>/<page>`.
 
 - Pages without a group sit at the root.
 - A page named `index` inside a group is that group's landing page.
 - Agents usually create groups themselves (`sources`, `entities`, `concepts`, `glossary`). Admins can also manage them under **Groups**.
 
-## API tokens
+## API keys
 
-**Settings → API tokens** creates a token for an agent.
+**Settings → API keys** creates a key bound to this workspace.
 
 | Option | Choices |
 |---|---|
 | Scopes | `read`, `write` |
 | Groups | All groups, or a list. A limited token cannot touch other groups or read the audit log |
 
-The token (`dn_…`) is shown once. Store it in the agent's environment, never in a page. Revoke it on the same screen when it is no longer needed.
+A **user-level key** under **Account → API keys** reaches every workspace you belong to, with your role there (admin or owner to write). The key (`at_…`) is shown once. Store it in the agent's environment, never in a page. Revoke it on the same screen when it is no longer needed.

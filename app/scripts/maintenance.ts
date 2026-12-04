@@ -1,5 +1,5 @@
 /**
- * Daily maintenance. Run from cron, e.g. `15 3 * * * cd /srv/dnotes/app && npm run maintenance`.
+ * Daily maintenance. Run from cron, e.g. `15 3 * * * cd /srv/ATLAS/app && npm run maintenance`.
  *  1. Purge unlinked attachments older than 7 days.
  *  2. Purge workspaces soft-deleted more than 30 days ago (rows + attachment files).
  *

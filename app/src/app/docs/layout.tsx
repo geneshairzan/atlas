@@ -3,10 +3,10 @@ import { DocsShell } from "@/components/docs/DocsHeader";
 import "@/styles/reader.css";
 
 export const metadata: Metadata = {
-  title: { default: "dnotes documentation", template: "%s · dnotes docs" },
-  description: "How to use dnotes: workspaces, review, audit, agents and the API.",
+  title: { default: "ATLAS documentation", template: "%s · ATLAS docs" },
+  description: "How to use ATLAS: workspaces, review, audit, agents and the API.",
 };
 
 export default function DocsLayout({ children }: { children: React.ReactNode }) {
-  return <DocsShell title="dnotes docs" home="/docs">{children}</DocsShell>;
+  return <DocsShell title="docs" home="/docs">{children}</DocsShell>;
 }

@@ -19,9 +19,9 @@ Each workspace reads like a documentation site.
 
 | URL | Shows |
 |---|---|
-| `/<workspace>` | Home page (`index`) |
-| `/<workspace>/<page>` | A root page |
-| `/<workspace>/<group>` | A group landing page |
-| `/<workspace>/<group>/<page>` | A page in a group |
+| `/w/<workspace>` | Home page (`index`) |
+| `/w/<workspace>/<page>` | A root page |
+| `/w/<workspace>/<group>` | A group landing page |
+| `/w/<workspace>/<group>/<page>` | A page in a group |
 
 For the Markdown that pages support, see [[agents/page-conventions]].

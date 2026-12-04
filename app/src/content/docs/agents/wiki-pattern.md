@@ -2,7 +2,7 @@
 title: The LLM wiki pattern
 ---
 
-dnotes follows the "LLM wiki" pattern: instead of searching raw files on every question, an agent reads each source once and keeps a set of linked Markdown pages current.
+ATLAS follows the "LLM wiki" pattern: instead of searching raw files on every question, an agent reads each source once and keeps a set of linked Markdown pages current.
 
 ## Three layers
 
@@ -20,7 +20,7 @@ dnotes follows the "LLM wiki" pattern: instead of searching raw files on every q
 | Query | Answer from the wiki with links to pages. A good answer is filed back as a new page |
 | Lint | Check the wiki: orphan pages, broken links, contradictions, claims newer sources have replaced |
 
-## Why it works in dnotes
+## Why it works in ATLAS
 
 - **One task, one changeset.** An ingest that touches ten pages is reviewed and applied as one unit.
 - **No lost edits.** Every write names the revision it read. If someone changed the page since, the API answers `409` and the agent merges again.

@@ -87,17 +87,17 @@ describe("LOCALWIKI extras", () => {
 describe("links", () => {
   it("rewrites relative .md links against the page path", () => {
     const out = html("[a](../products/athena.md#x) [b](sar.md) [c](index.md) [d](../index.md)");
-    expect(out).toContain('href="/ws/products/athena#x"');
-    expect(out).toContain('href="/ws/knowledge/sar"');
-    expect(out).toContain('href="/ws/knowledge"');
-    expect(out).toContain('href="/ws"');
+    expect(out).toContain('href="/w/ws/products/athena#x"');
+    expect(out).toContain('href="/w/ws/knowledge/sar"');
+    expect(out).toContain('href="/w/ws/knowledge"');
+    expect(out).toContain('href="/w/ws"');
   });
   it("maps LOCALWIKI nested paths to one group level", () => {
-    expect(html("[n](glossary/ndvi.md)")).toContain('href="/ws/glossary/ndvi"');
+    expect(html("[n](glossary/ndvi.md)")).toContain('href="/w/ws/glossary/ndvi"');
   });
   it("renders wikilinks and marks broken ones", () => {
     const out = html("[[glossary/ndvi|NDVI]] and [[missing]]", { pageExists: (p) => p === "glossary/ndvi" });
-    expect(out).toContain('<a href="/ws/glossary/ndvi" class="dn-wikilink">NDVI</a>');
+    expect(out).toContain('<a href="/w/ws/glossary/ndvi" class="dn-wikilink">NDVI</a>');
     expect(out).toContain('class="dn-wikilink dn-broken"');
   });
   it("does not parse wikilinks inside code", () => {

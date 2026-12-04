@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 type Hit = { path: string; title: string; snippet: string };
 
 const urlFor = (ws: string, path: string) =>
-  path === "index" ? `/${ws}` : path.endsWith("/index") ? `/${ws}/${path.slice(0, -6)}` : `/${ws}/${path}`;
+  path === "index" ? `/w/${ws}` : path.endsWith("/index") ? `/w/${ws}/${path.slice(0, -6)}` : `/w/${ws}/${path}`;
 
 /** Header search with suggestions (search.suggest + search.highlight). Enter opens the full results page. */
 export function SearchBox({ workspace }: { workspace: string }) {
@@ -53,11 +53,11 @@ export function SearchBox({ workspace }: { workspace: string }) {
     <div className="dn-search" ref={boxRef}>
       <form
         role="search"
-        action={`/${workspace}/_/search`}
+        action={`/w/${workspace}/_/search`}
         onSubmit={(e) => {
           e.preventDefault();
           if (active >= 0 && hits[active]) router.push(urlFor(workspace, hits[active].path));
-          else if (q.trim()) router.push(`/${workspace}/_/search?q=${encodeURIComponent(q.trim())}`);
+          else if (q.trim()) router.push(`/w/${workspace}/_/search?q=${encodeURIComponent(q.trim())}`);
           setOpen(false);
         }}
       >

@@ -3,12 +3,12 @@ import "server-only";
 /**
  * SENTRA identity provider client.
  *
- * - Sign-in: OAuth 2.0 authorization code + PKCE (S256), public client `SENTRA_CLIENT_ID` (default "dnotes").
+ * - Sign-in: OAuth 2.0 authorization code + PKCE (S256), public client `SENTRA_CLIENT_ID` (default "atlas").
  * - Profile: GET /oauth/userinfo with the access token (also enforces SENTRA bans).
  * - Admin API (`SENTRA_API_KEY`, an `snt_...` admin token): user lookup by email, service registration.
  *
- * dnotes permissions inside the SENTRA service:
- * - `platform:admin`   -> dnotes platform admin (/admin)
+ * ATLAS permissions inside the SENTRA service:
+ * - `platform:admin`   -> ATLAS platform admin (/admin)
  * - `workspace:create` -> may create workspaces
  * A SENTRA global admin (role "admin") is treated as platform admin too.
  */

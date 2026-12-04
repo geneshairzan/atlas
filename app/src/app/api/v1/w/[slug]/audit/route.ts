@@ -51,7 +51,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
       return new Response(stream, {
         headers: {
           "Content-Type": isCsv ? "text/csv; charset=utf-8" : "application/json; charset=utf-8",
-          "Content-Disposition": `attachment; filename="dnotes-audit-${ws.slug}-${stamp}.${format}"`,
+          "Content-Disposition": `attachment; filename="atlas-audit-${ws.slug}-${stamp}.${format}"`,
           "Cache-Control": "no-store",
           "X-Content-Type-Options": "nosniff",
         },

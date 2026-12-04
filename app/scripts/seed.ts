@@ -65,7 +65,7 @@ async function main() {
     await db.insert(auditEvents).values({ ...system, workspaceId: ws.id, action: "token.create", entityType: "api_token", entityId: row.id,
       after: { name: TOKEN_NAME, prefix: t.prefix, scopes: ["read", "write"], groupScope: null } });
     console.log(`created token  ${TOKEN_NAME}: ${t.raw}`);
-    console.log(`  export DNOTES_URL=${appUrl} DNOTES_WORKSPACE=${DEMO_SLUG} DNOTES_TOKEN=${t.raw}`);
+    console.log(`  export ATLAS_URL=${appUrl} ATLAS_WORKSPACE=${DEMO_SLUG} ATLAS_TOKEN=${t.raw}`);
   } else {
     console.log(`token exists   ${TOKEN_NAME} (${tok.prefix}…). Set SEED_ROTATE_TOKEN=1 to issue a new one.`);
   }

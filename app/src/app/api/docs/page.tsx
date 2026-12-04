@@ -6,7 +6,7 @@ import "@/styles/reader.css";
 import "@/styles/apidocs.css";
 
 export const dynamic = "force-static";
-export const metadata: Metadata = { title: "API reference", description: "dnotes REST API: endpoints, parameters, request and response schemas." };
+export const metadata: Metadata = { title: "API reference", description: "ATLAS REST API: endpoints, parameters, request and response schemas." };
 
 /* Loose OpenAPI shapes: the spec is our own literal, so only what the page reads is typed. */
 type Schema = {
@@ -195,7 +195,7 @@ export default function ApiDocsPage() {
   const sections = ops();
   const schemas = Object.entries(spec.components.schemas);
   return (
-    <DocsShell title="dnotes API" home="/api/docs">
+    <DocsShell title="API" home="/api/docs">
       <div className="dn-reader dn-api">
         <aside className="dn-reader__nav">
           <nav className="dn-nav" aria-label="Endpoints">
@@ -228,7 +228,7 @@ export default function ApiDocsPage() {
             <table>
               <tbody>
                 <tr><th>Base URL</th><td><code>/api/v1</code></td></tr>
-                <tr><th>Token</th><td><code>Authorization: Bearer dn_…</code> ({spec.components.securitySchemes.bearer?.description})</td></tr>
+                <tr><th>Token</th><td><code>Authorization: Bearer at_…</code> ({spec.components.securitySchemes.bearer?.description})</td></tr>
                 <tr><th>Session</th><td>{spec.components.securitySchemes.session?.description}</td></tr>
                 <tr><th>Errors</th><td><code>{`{"error": {"code", "message", "details"}}`}</code></td></tr>
                 <tr><th>Spec</th><td><a href="/api/v1/openapi.json">/api/v1/openapi.json</a> (OpenAPI 3.1)</td></tr>

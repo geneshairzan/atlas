@@ -1,48 +1,95 @@
-/* dnotes base tokens and primitives. Look and feel modelled on MkDocs Material (LOCALWIKI).
-   Feature CSS lives next to its feature: src/styles/{reader,diff,admin}.css, imported by that feature's layout/page. */
-:root, [data-theme="light"] {
-  --dn-primary: #4051b5;          /* Material indigo */
+/* ATLAS base tokens and primitives. Dark by default, modelled on the local ATLAS wiki:
+   pure-black canvas, hairline borders, one blue accent, Inter / JetBrains Mono.
+
+   Feature CSS lives next to its feature: src/styles/{reader,diff,admin,home,dashboard}.css,
+   imported by that feature's layout/page. */
+:root,
+[data-theme="dark"] {
+  /* Dark (default) — ATLAS docs palette */
+  --atlas-bg: #000000;
+  --atlas-surface: #0a0a0a;
+  --atlas-surface-2: #111111;
+  --atlas-border: #1f1f1f;
+  --atlas-border-strong: #2e2e2e;
+  --atlas-text: #d4d4d4;
+  --atlas-text-strong: #ffffff;
+  --atlas-text-muted: #888888;
+  --atlas-accent: #3291ff;
+  --atlas-accent-soft: rgba(50, 145, 255, 0.12);
+
+  --dn-primary: var(--atlas-accent);
+  --dn-primary-fg: var(--atlas-text-strong);
+  --dn-accent: #5aa9ff;
+  --dn-bg: var(--atlas-bg);
+  --dn-bg-soft: var(--atlas-surface);
+  --dn-surface: var(--atlas-surface-2);
+  --dn-fg: var(--atlas-text);
+  --dn-fg-light: var(--atlas-text-muted);
+  --dn-fg-lighter: #666666;
+  --dn-border: var(--atlas-border);
+  --dn-border-strong: var(--atlas-border-strong);
+  --dn-code-bg: #0d0d0d;
+  --dn-code-fg: #ededed;
+  --dn-link: var(--atlas-accent);
+  --dn-mark: rgba(50, 145, 255, 0.25);
+  --dn-ok: #3fb950; --dn-ok-bg: rgba(63, 185, 80, .12);
+  --dn-warn: #d29922; --dn-warn-bg: rgba(210, 153, 34, .12);
+  --dn-danger: #f85149; --dn-danger-bg: rgba(248, 81, 73, .12);
+  --dn-info: #3291ff; --dn-info-bg: var(--atlas-accent-soft);
+  --dn-add-bg: rgba(46, 160, 67, .15); --dn-add-strong: #1f5130;
+  --dn-del-bg: rgba(248, 81, 73, .13); --dn-del-strong: #6e2a2c;
+  --dn-shadow: 0 1px 2px rgba(0, 0, 0, .6), 0 12px 32px rgba(0, 0, 0, .45);
+  --dn-radius: 6px;
+  --dn-font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  --dn-mono: "JetBrains Mono", SFMono-Regular, Consolas, Menlo, monospace;
+  --dn-header-h: 3.75rem;
+  --dn-header-bg: rgba(0, 0, 0, .82);
+  --dn-header-fg: var(--atlas-text-strong);
+  --dn-header-border: var(--atlas-border);
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --atlas-bg: #ffffff;
+  --atlas-surface: #fafafa;
+  --atlas-surface-2: #f2f2f2;
+  --atlas-border: #e5e5e5;
+  --atlas-border-strong: #d4d4d4;
+  --atlas-text: #404040;
+  --atlas-text-strong: #0a0a0a;
+  --atlas-text-muted: #737373;
+  --atlas-accent: #0070f3;
+  --atlas-accent-soft: rgba(0, 112, 243, 0.08);
+
+  --dn-primary: var(--atlas-accent);
   --dn-primary-fg: #ffffff;
-  --dn-accent: #526cfe;
-  --dn-bg: #ffffff;
-  --dn-bg-soft: #f5f6f8;
-  --dn-fg: rgba(0,0,0,.87);
-  --dn-fg-light: rgba(0,0,0,.54);
-  --dn-fg-lighter: rgba(0,0,0,.32);
-  --dn-border: rgba(0,0,0,.12);
-  --dn-code-bg: #f5f5f5;
-  --dn-code-fg: #36464e;
-  --dn-link: #4051b5;
-  --dn-mark: #ffff0080;
-  --dn-ok: #00c853; --dn-ok-bg: #00c8531a;
-  --dn-warn: #ff9100; --dn-warn-bg: #ff91001a;
-  --dn-danger: #ff1744; --dn-danger-bg: #ff17441a;
-  --dn-info: #00b8d4; --dn-info-bg: #00b8d41a;
+  --dn-accent: #0060df;
+  --dn-bg: var(--atlas-bg);
+  --dn-bg-soft: var(--atlas-surface);
+  --dn-surface: var(--atlas-surface-2);
+  --dn-fg: var(--atlas-text);
+  --dn-fg-light: var(--atlas-text-muted);
+  --dn-fg-lighter: #a3a3a3;
+  --dn-border: var(--atlas-border);
+  --dn-border-strong: var(--atlas-border-strong);
+  --dn-code-bg: var(--atlas-surface);
+  --dn-code-fg: #171717;
+  --dn-link: var(--atlas-accent);
+  --dn-mark: #fff3a3;
+  --dn-ok: #1a7f37; --dn-ok-bg: rgba(26, 127, 55, .1);
+  --dn-warn: #9a6700; --dn-warn-bg: rgba(154, 103, 0, .1);
+  --dn-danger: #cf222e; --dn-danger-bg: rgba(207, 34, 46, .1);
+  --dn-info: #0070f3; --dn-info-bg: var(--atlas-accent-soft);
   --dn-add-bg: #e6ffec; --dn-add-strong: #abf2bc;
   --dn-del-bg: #ffebe9; --dn-del-strong: #ffb3ad;
-  --dn-shadow: 0 0 .2rem rgba(0,0,0,.1), 0 .2rem .4rem rgba(0,0,0,.2);
-  --dn-radius: .2rem;
-  --dn-font: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-  --dn-mono: "Roboto Mono", SFMono-Regular, Consolas, Menlo, monospace;
-  --dn-header-h: 3rem;
+  --dn-shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 12px 32px rgba(0, 0, 0, .08);
+  --dn-radius: 6px;
+  --dn-font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  --dn-mono: "JetBrains Mono", SFMono-Regular, Consolas, Menlo, monospace;
+  --dn-header-h: 3.75rem;
+  --dn-header-bg: rgba(255, 255, 255, .85);
+  --dn-header-fg: var(--atlas-text-strong);
+  --dn-header-border: var(--atlas-border);
   color-scheme: light;
-}
-[data-theme="dark"] {
-  --dn-primary: #4051b5;
-  --dn-bg: #1e2129;
-  --dn-bg-soft: #262a33;
-  --dn-fg: rgba(226,228,233,.82);
-  --dn-fg-light: rgba(226,228,233,.56);
-  --dn-fg-lighter: rgba(226,228,233,.32);
-  --dn-border: rgba(226,228,233,.12);
-  --dn-code-bg: #2a2d36;
-  --dn-code-fg: #c6c9d1;
-  --dn-link: #8c9cf2;
-  --dn-mark: #4d4a1f;
-  --dn-add-bg: #12261e; --dn-add-strong: #1f5130;
-  --dn-del-bg: #2d1517; --dn-del-strong: #6e2a2c;
-  --dn-shadow: 0 0 .2rem rgba(0,0,0,.4), 0 .2rem .4rem rgba(0,0,0,.5);
-  color-scheme: dark;
 }
 *, *::before, *::after { box-sizing: border-box; }
 html { font-size: 125%; -webkit-text-size-adjust: none; }   /* Material: 1rem = 20px, body text .8rem */
@@ -83,6 +130,14 @@ mark { background: var(--dn-mark); color: inherit; }
 .dn-banner--danger { border-color: var(--dn-danger); background: var(--dn-danger-bg); }
 .dn-page-narrow { max-width: 28rem; margin: 3rem auto; padding: 0 1rem; }
 .dn-page-wide { max-width: 61rem; margin: 1.5rem auto; padding: 0 1rem; }
+/* Shared ATLAS wordmark (home, reader, docs) */
+.atlas-brand { display: inline-flex; align-items: center; gap: .3rem; color: var(--dn-header-fg); text-decoration: none; min-width: 0; }
+.atlas-brand:hover { color: var(--dn-header-fg); opacity: .85; }
+.atlas-brand__mark { flex: none; }
+.atlas-brand__sep { color: var(--dn-fg-lighter); font-weight: 300; font-size: .85rem; }
+.atlas-brand__name { font-weight: 700; font-size: .82rem; letter-spacing: .06em; color: var(--dn-header-fg); }
+.atlas-brand__section { font-size: .78rem; font-weight: 500; color: var(--dn-fg-light); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 h1, h2, h3 { line-height: 1.3; }
 h1 { font-size: 1.6rem; font-weight: 300; letter-spacing: -.01em; color: var(--dn-fg-light); margin: 0 0 1.25rem; }
 h2 { font-size: 1rem; font-weight: 400; margin: 1.6rem 0 .64rem; }

@@ -3,7 +3,7 @@ export const RESERVED_SLUGS = new Set([
   "api", "app", "admin", "login", "logout", "signup", "register", "invite", "accept-invite",
   "reset", "reset-password", "forgot-password", "settings", "account", "new", "static", "_next",
   "assets", "public", "healthz", "health", "status", "docs", "help", "about", "explore",
-  "workspaces", "w", "u", "user", "users", "favicon.ico", "robots.txt", "sitemap.xml", "dnotes",
+  "workspaces", "w", "u", "user", "users", "favicon.ico", "robots.txt", "sitemap.xml", "ATLAS",
 ]);
 
 /** Lowercase, transliterate accents, a-z0-9 and single hyphens, trimmed. */

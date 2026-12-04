@@ -15,7 +15,7 @@ type Section = { slug: string; name: string; pages: Entry[] };
 
 const ROOT = process.cwd();
 const C = (f: string) => path.join(ROOT, "src/content/docs", f);
-const SKILL = (f: string) => path.join(ROOT, "skills/dnotes/reference", f);
+const SKILL = (f: string) => path.join(ROOT, "skills/atlas/reference", f);
 
 const HOME: Entry = { path: "index", file: C("index.md") };
 const SECTIONS: Section[] = [

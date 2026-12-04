@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   pgTable,
   pgEnum,
@@ -45,13 +46,18 @@ export const users = pgTable("users", {
   email: text("email").notNull(),
   emailVerified: boolean("email_verified").notNull().default(false),
   name: text("name").notNull(),
+  /** Public handle used by /[username] (the user dashboard). Lowercase, derived from the name. */
+  username: text("username"),
   avatarUrl: text("avatar_url"),
   isPlatformAdmin: boolean("is_platform_admin").notNull().default(false),
   canCreateWorkspace: boolean("can_create_workspace").notNull().default(false),
   sentraRoles: text("sentra_roles").array().notNull().default([]),
   lastLoginAt: ts("last_login_at"),
   createdAt: ts("created_at").notNull().defaultNow(),
-}, (t) => [index("users_email_idx").on(t.email)]);
+}, (t) => [
+  index("users_email_idx").on(t.email),
+  uniqueIndex("users_username_uq").on(sql`lower(${t.username})`).where(sql`${t.username} is not null`),
+]);
 
 /** id = sha256(cookie token). The raw token only lives in the cookie. */
 export const sessions = pgTable(
@@ -119,10 +125,13 @@ export const members = pgTable(
   (t) => [primaryKey({ columns: [t.workspaceId, t.userId] })],
 );
 
-/** Raw token format: `dn_<random>`; stored as sha256. `prefix` = first 10 chars, for display. */
+/** Raw token format: `at_<random>`; stored as sha256. `prefix` = first 10 chars, for display.
+ *  A token belongs to either one workspace (`workspaceId`) or one user (`userId`).
+ *  User keys act across every workspace that user is a member of. */
 export const apiTokens = pgTable("api_tokens", {
   id: uuid("id").primaryKey().defaultRandom(),
-  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  workspaceId: uuid("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   tokenHash: text("token_hash").notNull().unique(),
   prefix: text("prefix").notNull(),
@@ -132,7 +141,7 @@ export const apiTokens = pgTable("api_tokens", {
   lastUsedAt: ts("last_used_at"),
   revokedAt: ts("revoked_at"),
   createdAt: ts("created_at").notNull().defaultNow(),
-});
+}, (t) => [index("api_tokens_user_idx").on(t.userId)]);
 
 /** Custom groups. Root is implicit (groupId null on pages). */
 export const groups = pgTable(

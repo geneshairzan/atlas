@@ -62,13 +62,13 @@ export function resolveRoute(ws: string, tree: WorkspaceTree, segments: string[]
   if (segs.some((s) => validatePathSegment(s))) return { kind: "notfound" };
   if (segs.length === 0) return tree.root.index ? { kind: "page", path: "index" } : { kind: "home" };
   if (segs.length === 1) {
-    if (segs[0] === "index") return { kind: "redirect", to: `/${ws}` };
+    if (segs[0] === "index") return { kind: "redirect", to: `/w/${ws}` };
     const g = tree.groups.find((x) => x.slug === segs[0]);
     if (g) return g.index ? { kind: "page", path: `${g.slug}/index` } : { kind: "group", groupSlug: g.slug };
     return { kind: "page", path: segs[0] };
   }
   if (segs.length === 2) {
-    if (segs[1] === "index") return { kind: "redirect", to: `/${ws}/${segs[0]}` };
+    if (segs[1] === "index") return { kind: "redirect", to: `/w/${ws}/${segs[0]}` };
     return { kind: "page", path: `${segs[0]}/${segs[1]}` };
   }
   return { kind: "notfound" };

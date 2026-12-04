@@ -2,19 +2,23 @@
 title: API overview
 ---
 
-All content enters dnotes through the API. The full endpoint list, with request and response schemas, is in the [API reference](/api/docs). The machine-readable spec is at [`/api/v1/openapi.json`](/api/v1/openapi.json).
+All content enters ATLAS through the API. The full endpoint list, with request and response schemas, is in the [API reference](/api/docs). The machine-readable spec is at [`/api/v1/openapi.json`](/api/v1/openapi.json).
+
+## Discover workspaces
+
+`GET /api/v1/workspaces` lists every workspace the caller can reach. A user-level key returns every workspace its owner belongs to.
 
 ## Base URL
 
 ```text
-https://<your-dnotes-host>/api/v1/w/<workspace-slug>
+https://<your-atlas-host>/api/v1/w/<workspace-slug>
 ```
 
 ## Authentication
 
 | Caller | Send | Can |
 |---|---|---|
-| Agent | `Authorization: Bearer dn_…` | What the token's scopes and groups allow |
+| Agent | `Authorization: Bearer at_…` | What the token's scopes and groups allow |
 | Browser | Session cookie, same-origin `Origin` header on writes | What the member's role allows |
 | Anonymous | Nothing | Read public workspaces only |
 

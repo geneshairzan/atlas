@@ -8,16 +8,16 @@ import type { WorkspaceTree } from "@/lib/tree";
 
 /** Three-column reader layout: nav | content | toc. */
 export function ReaderFrame({
-  ws, wsName, tree, activePath, toc, children, prev, next,
+  ws, wsName, tree, activePath, toc, children, prev, next, urlBase,
 }: {
   ws: string; wsName: string; tree: WorkspaceTree; activePath: string | null;
-  toc: RenderResult["toc"]; children: React.ReactNode; prev?: NavEntry | null; next?: NavEntry | null;
+  toc: RenderResult["toc"]; children: React.ReactNode; prev?: NavEntry | null; next?: NavEntry | null; urlBase?: string;
 }) {
   return (
     <>
       <div className="dn-reader">
         <aside className="dn-reader__nav">
-          <Nav ws={ws} wsName={wsName} tree={tree} activePath={activePath} />
+          <Nav ws={ws} wsName={wsName} tree={tree} activePath={activePath} urlBase={urlBase} />
         </aside>
         <main className="dn-reader__content">
           <article className="dn-content">{children}</article>

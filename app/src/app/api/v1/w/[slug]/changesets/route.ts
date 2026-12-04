@@ -65,7 +65,7 @@ export const POST = handle(async (req: Request, { params }: SlugParams) => {
       status: result.changeset.status === "applied" ? "published" : result.changeset.status === "pending" ? "pending_review" : result.changeset.status,
       revisions: result.revisions,
       replayed: !!result.replayed,
-      review_url: result.changeset.status === "pending" ? `/${auth.workspace.slug}/_/review/${result.changeset.number}` : null,
+      review_url: result.changeset.status === "pending" ? `/w/${auth.workspace.slug}/_/review/${result.changeset.number}` : null,
     },
     result.replayed ? 200 : 201,
   );

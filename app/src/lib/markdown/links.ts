@@ -3,11 +3,11 @@
  * Page path: "slug" (root) or "group/slug". URL: /{ws} for root index, /{ws}/{group} for group index.
  */
 
-export function pagePathToUrl(ws: string, path: string, hash = ""): string {
+export function pagePathToUrl(ws: string, path: string, hash = "", base = "/w"): string {
   const frag = hash ? (hash.startsWith("#") ? hash : `#${hash}`) : "";
-  if (path === "index" || path === "") return `/${ws}${frag}`;
-  if (path.endsWith("/index")) return `/${ws}/${path.slice(0, -"/index".length)}${frag}`;
-  return `/${ws}/${path}${frag}`;
+  if (path === "index" || path === "") return `${base}/${ws}${frag}`;
+  if (path.endsWith("/index")) return `${base}/${ws}/${path.slice(0, -"/index".length)}${frag}`;
+  return `${base}/${ws}/${path}${frag}`;
 }
 
 /** Directory of a page path: "" for root pages, "group" for group pages. */
@@ -38,7 +38,7 @@ export function resolveRelativeLink(href: string, fromPath: string): { path: str
   if (isDir) parts.push("index");
   else parts[parts.length - 1] = parts[parts.length - 1].replace(/\.md$/, "");
   if (!parts.length) return null;
-  // dnotes has one group level; deeper paths keep only the last two segments (LOCALWIKI "knowledge/glossary/x" -> "glossary/x").
+  // ATLAS has one group level; deeper paths keep only the last two segments (LOCALWIKI "knowledge/glossary/x" -> "glossary/x").
   const path = parts.length > 2 ? parts.slice(-2).join("/") : parts.join("/");
   return { path: path === "" ? "index" : path, hash };
 }

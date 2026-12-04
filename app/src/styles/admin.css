@@ -1,8 +1,11 @@
-/* Auth, home, admin and workspace settings screens. */
-.dn-topbar { display: flex; align-items: center; gap: 1rem; height: var(--dn-header-h); padding: 0 1rem;
-  background: var(--dn-primary); color: var(--dn-primary-fg); box-shadow: var(--dn-shadow); }
-.dn-topbar a, .dn-topbar button.dn-linkbtn { color: var(--dn-primary-fg); }
+/* Auth, home, dashboard, admin and workspace settings screens. */
+.dn-topbar { display: flex; align-items: center; gap: 1.1rem; height: 3rem; padding: 0 1.2rem;
+  background: var(--dn-header-bg); color: var(--dn-header-fg); border-bottom: 1px solid var(--dn-header-border);
+  backdrop-filter: saturate(180%) blur(10px); -webkit-backdrop-filter: saturate(180%) blur(10px); box-shadow: none; }
+.dn-topbar a, .dn-topbar button.dn-linkbtn { color: var(--dn-header-fg); font-size: .72rem; }
+.dn-topbar a:hover, .dn-topbar button.dn-linkbtn:hover { color: var(--dn-accent); }
 .dn-topbar__brand { font-weight: 700; font-size: .9rem; }
+.dn-topbar__who { color: var(--dn-fg-light); font-size: .7rem; }
 .dn-topbar__spacer { flex: 1; }
 .dn-linkbtn { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; color: var(--dn-link); }
 .dn-form { display: block; }

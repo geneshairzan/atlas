@@ -30,12 +30,13 @@ export default async function DocsPage({ params }: { params: Params }) {
     pagePath: page.path,
     pageExists: (p) => titles.has(p),
     pageTitle: (p) => titles.get(p),
+    urlBase: "",
   });
   const idx = order.indexOf(page.path);
-  const entry = (p: string | undefined) => (p ? { path: p, url: pagePathToUrl(DOCS_SLUG, p), title: titles.get(p)! } : null);
+  const entry = (p: string | undefined) => (p ? { path: p, url: pagePathToUrl(DOCS_SLUG, p, "", ""), title: titles.get(p)! } : null);
 
   return (
-    <ReaderFrame ws={DOCS_SLUG} wsName="Documentation" tree={tree} activePath={page.path} toc={r.toc} prev={entry(order[idx - 1])} next={entry(order[idx + 1])}>
+    <ReaderFrame ws={DOCS_SLUG} wsName="Documentation" tree={tree} activePath={page.path} toc={r.toc} prev={entry(order[idx - 1])} next={entry(order[idx + 1])} urlBase="">
       {!r.hasH1 && <h1>{r.title}</h1>}
       <div className="dn-md" dangerouslySetInnerHTML={{ __html: r.html }} />
     </ReaderFrame>

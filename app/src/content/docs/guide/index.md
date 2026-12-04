@@ -2,19 +2,20 @@
 title: User guide
 ---
 
-How people use dnotes: sign in, set up workspaces, read, review and audit.
+How people use ATLAS: sign in, set up workspaces, read, review and audit.
 
 ## Sign-in
 
-dnotes uses SENTRA single sign-on. It stores no passwords.
+ATLAS uses SENTRA single sign-on. It stores no passwords.
 
-| SENTRA grant (service `dnotes`) | Effect in dnotes |
+| SENTRA grant (service `atlas`) | Effect in ATLAS |
 |---|---|
 | Any account that signs in | Can be added to workspaces |
 | Permission `workspace:create` | Can create workspaces (role `member` has it by default) |
 | Permission `platform:admin` | Opens `/admin`: users, pending invites, deleted workspaces |
 
-- A dnotes session lasts 12 hours by default.
+- An ATLAS session lasts 12 hours by default.
+- Your dashboard is at `/<username>`: every workspace you belong to, pending reviews, totals and recent activity.
 - **Account** lists your active sessions; you can end any of them.
 - **Sign out** also ends your SENTRA session.
 

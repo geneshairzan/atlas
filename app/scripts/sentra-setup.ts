@@ -1,6 +1,6 @@
 /**
- * Registers dnotes in SENTRA (idempotent). Needs SENTRA_URL, SENTRA_API_KEY (admin `snt_...` token), APP_URL.
- * - Service `SENTRA_CLIENT_ID` (default "dnotes"): public PKCE client
+ * Registers ATLAS in SENTRA (idempotent). Needs SENTRA_URL, SENTRA_API_KEY (admin `snt_...` token), APP_URL.
+ * - Service `SENTRA_CLIENT_ID` (default "atlas"): public PKCE client
  * - Redirect URIs: APP_URL/auth/callback and APP_URL/ (post-logout); existing URIs are kept
  * - Permissions: workspace:create, platform:admin
  * - Roles: member (default for new sign-ins, grants workspace:create), admin (both)
@@ -18,8 +18,8 @@ type Detail = {
 };
 
 const PERMS = [
-  { name: "workspace:create", description: "dnotes: create workspaces" },
-  { name: "platform:admin", description: "dnotes: platform admin page" },
+  { name: "workspace:create", description: "ATLAS: create workspaces" },
+  { name: "platform:admin", description: "ATLAS: platform admin page" },
 ];
 
 async function main() {
@@ -33,7 +33,7 @@ async function main() {
   if (!svc) {
     const res = await adminFetch<{ service: Svc }>("/api/admin/services", {
       method: "POST",
-      body: JSON.stringify({ serviceId: c.clientId, name: "dnotes", description: "Knowledge workspaces maintained through an API", redirectUris: wanted, isConfidential: false }),
+      body: JSON.stringify({ serviceId: c.clientId, name: "atlas", description: "Knowledge workspaces maintained through an API", redirectUris: wanted, isConfidential: false }),
     });
     svc = res.service;
     console.log(`created service  ${c.clientId}`);
@@ -47,7 +47,7 @@ async function main() {
 
   const load = () => adminFetch<Detail>(`/api/admin/services/${svc!.id}`);
   let d = await load();
-  if (d.service.isConfidential) console.warn("warning: service is confidential; dnotes signs in as a public PKCE client. Use secretAction make_public in SENTRA.");
+  if (d.service.isConfidential) console.warn("warning: service is confidential; ATLAS signs in as a public PKCE client. Use secretAction make_public in SENTRA.");
   if (!d.service.isActive) console.warn("warning: service is disabled in SENTRA; sign-in will fail.");
 
   for (const p of PERMS) {
@@ -60,8 +60,8 @@ async function main() {
   const permId = (n: string) => d.permissions.find((p) => p.name === n)!.id;
 
   const roles = [
-    { name: "member", description: "dnotes user", isDefault: true, permissionIds: memberCanCreate ? [permId("workspace:create")] : [] },
-    { name: "admin", description: "dnotes platform admin", isDefault: false, permissionIds: [permId("workspace:create"), permId("platform:admin")] },
+    { name: "member", description: "ATLAS user", isDefault: true, permissionIds: memberCanCreate ? [permId("workspace:create")] : [] },
+    { name: "admin", description: "ATLAS platform admin", isDefault: false, permissionIds: [permId("workspace:create"), permId("platform:admin")] },
   ];
   for (const r of roles) {
     const existing = d.roles.find((x) => x.name === r.name);
@@ -77,7 +77,7 @@ async function main() {
     }
   }
   console.log(`done. Sign-in: ${c.appUrl}/login  (SENTRA ${c.url}, client_id ${c.clientId})`);
-  console.log(`To make someone a dnotes platform admin: give them role "admin" in the ${c.clientId} service in SENTRA.`);
+  console.log(`To make someone an ATLAS platform admin: give them role "admin" in the ${c.clientId} service in SENTRA.`);
 }
 
 main().catch((e) => {

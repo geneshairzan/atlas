@@ -1,4 +1,4 @@
-# dnotes API reference
+# ATLAS API reference
 
 | Field | Value |
 |---|---|
@@ -11,22 +11,30 @@
 Examples below use:
 
 ```bash
-export DN=http://localhost:3100/api/v1/w/acme-wiki
-export TOKEN=dn_xxxxxxxxxxxxxxxxxxxxxxxx
+export ATLAS=http://localhost:3100/api/v1/w/acme-wiki
+export TOKEN=at_xxxxxxxxxxxxxxxxxxxxxxxx
+```
+
+## 0. Discover workspaces
+
+`GET /api/v1/workspaces` returns every workspace the caller can reach. With a **user-level key**, that is every workspace its owner belongs to, so an agent can work across an account with one key.
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" http://localhost:3100/api/v1/workspaces
 ```
 
 ## 1. Authentication
 
 | Method | Use | How |
 |---|---|---|
-| API token | Agents and scripts | `Authorization: Bearer dn_…`. Created by a workspace admin under Settings, Tokens. Shown once |
+| API key | Agents and scripts | `Authorization: Bearer at_…`. A workspace key is bound to one workspace (Settings → API keys); a user-level key reaches every workspace its owner belongs to (Account → API keys). Shown once |
 | Session cookie | Browser (signed-in member) | Set by `/login`. Same routes work |
 | Anonymous | Public workspaces only | Read routes only |
 
 | Token property | Values |
 |---|---|
 | Scopes | `read`, `write` (write does not imply read; grant both for agents) |
-| Group restriction | Optional list of groups; `""` = root. Writes outside the list return 403 |
+| Group restriction | Optional list of groups on workspace keys; `""` = root. Writes outside the list return 403 |
 | Revoke | Admin revokes in Settings; takes effect at once |
 
 Private workspace without access returns **404**, never 401 or 403, so its existence is not revealed.
@@ -54,7 +62,7 @@ Private workspace without access returns **404**, never 401 or 403, so its exist
 Scope: read.
 
 ```bash
-curl -s -H "Authorization: Bearer $TOKEN" $DN
+curl -s -H "Authorization: Bearer $TOKEN" $ATLAS
 ```
 
 ```json
@@ -67,7 +75,7 @@ curl -s -H "Authorization: Bearer $TOKEN" $DN
 Scope: read. Groups and live pages.
 
 ```bash
-curl -s -H "Authorization: Bearer $TOKEN" $DN/tree
+curl -s -H "Authorization: Bearer $TOKEN" $ATLAS/tree
 ```
 
 ## 4. Pages
@@ -77,7 +85,7 @@ curl -s -H "Authorization: Bearer $TOKEN" $DN/tree
 Scope: read. `path` is `page` or `group/page`. `?revision=<id>` returns an older revision.
 
 ```bash
-curl -s -H "Authorization: Bearer $TOKEN" $DN/pages/concepts/crop-zoning
+curl -s -H "Authorization: Bearer $TOKEN" $ATLAS/pages/concepts/crop-zoning
 ```
 
 ```json
@@ -90,7 +98,7 @@ curl -s -H "Authorization: Bearer $TOKEN" $DN/pages/concepts/crop-zoning
 Scope: read. Revisions, newest first.
 
 ```bash
-curl -s -H "Authorization: Bearer $TOKEN" $DN/pages/index/history
+curl -s -H "Authorization: Bearer $TOKEN" $ATLAS/pages/index/history
 ```
 
 ### GET `/search?q=&limit=`
@@ -98,12 +106,12 @@ curl -s -H "Authorization: Bearer $TOKEN" $DN/pages/index/history
 Scope: read. Full-text search over live pages. `snippet` contains `<mark>` highlights.
 
 ```bash
-curl -s -G -H "Authorization: Bearer $TOKEN" --data-urlencode "q=crop yield" $DN/search
+curl -s -G -H "Authorization: Bearer $TOKEN" --data-urlencode "q=crop yield" $ATLAS/search
 ```
 
 ## 5. Attachments
 
-Files are stored **as is**. dnotes does not read, extract or OCR content.
+Files are stored **as is**. ATLAS does not read, extract or OCR content.
 
 | Allowed | Types |
 |---|---|
@@ -115,7 +123,7 @@ Files are stored **as is**. dnotes does not read, extract or OCR content.
 Scope: write. Multipart field `file`. Same file (SHA-256) in the same workspace returns the existing attachment.
 
 ```bash
-curl -s -H "Authorization: Bearer $TOKEN" -F "file=@proposal.pdf" $DN/attachments
+curl -s -H "Authorization: Bearer $TOKEN" -F "file=@proposal.pdf" $ATLAS/attachments
 ```
 
 ```json
@@ -132,8 +140,8 @@ curl -s -H "Authorization: Bearer $TOKEN" -F "file=@proposal.pdf" $DN/attachment
 Scope: read. Metadata, or the file bytes (`Content-Disposition`, `X-Content-Type-Options: nosniff`).
 
 ```bash
-curl -s -H "Authorization: Bearer $TOKEN" $DN/attachments/3f2a…
-curl -s -H "Authorization: Bearer $TOKEN" -o proposal.pdf $DN/attachments/3f2a…/raw
+curl -s -H "Authorization: Bearer $TOKEN" $ATLAS/attachments/3f2a…
+curl -s -H "Authorization: Bearer $TOKEN" -o proposal.pdf $ATLAS/attachments/3f2a…/raw
 ```
 
 ## 6. Changesets (all writes)
@@ -145,7 +153,7 @@ A changeset is one atomic write: one or more operations and a message.
 Scope: write. Header `Idempotency-Key` (recommended): a repeat with the same key returns the first result.
 
 ```bash
-curl -s -X POST $DN/changesets \
+curl -s -X POST $ATLAS/changesets \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -H "Idempotency-Key: 7d0c2c1e-ingest-paddy" \
   -d @- <<'JSON'
@@ -186,7 +194,7 @@ Response:
 Scope: read. `status`: `pending`, `applied`, `rejected`, `changes_requested`.
 
 ```bash
-curl -s -H "Authorization: Bearer $TOKEN" "$DN/changesets?status=pending"
+curl -s -H "Authorization: Bearer $TOKEN" "$ATLAS/changesets?status=pending"
 ```
 
 ### GET `/changesets/{number}`
@@ -194,7 +202,7 @@ curl -s -H "Authorization: Bearer $TOKEN" "$DN/changesets?status=pending"
 Scope: read. Status, decision note and per-file changes (`kind`, `path`, `oldContent`, `newContent`, `stale`).
 
 ```bash
-curl -s -H "Authorization: Bearer $TOKEN" $DN/changesets/42
+curl -s -H "Authorization: Bearer $TOKEN" $ATLAS/changesets/42
 ```
 
 ## 7. Review flow
@@ -226,10 +234,10 @@ Members with role reviewer or above (session), or a token with read scope. Appen
 | `format` | `json` (default) or `csv` (export) |
 
 ```bash
-curl -s -G -H "Authorization: Bearer $TOKEN" --data-urlencode "action=changeset.approve" $DN/audit
-curl -s -H "Authorization: Bearer $TOKEN" -o audit.csv "$DN/audit?format=csv&from=2026-12-01"
+curl -s -G -H "Authorization: Bearer $TOKEN" --data-urlencode "action=changeset.approve" $ATLAS/audit
+curl -s -H "Authorization: Bearer $TOKEN" -o audit.csv "$ATLAS/audit?format=csv&from=2026-12-01"
 ```
 
 ## 9. CLI
 
-The agent skill ships `app/skills/dnotes/dn`, a stdlib Python client for every route above. `dn --help` lists commands.
+The agent skill ships `app/skills/atlas/dn`, a stdlib Python client for every route above. `atlas --help` lists commands.

@@ -10,17 +10,17 @@ const writeSec = [{ bearer: [] }, { session: [] }];
 const base = {
   openapi: "3.1.0",
   info: {
-    title: "dnotes API",
+    title: "ATLAS API",
     version: "1.0.0",
     description:
-      "Write and read dnotes workspaces. All content writes are changesets. Tokens are workspace-scoped (`Authorization: Bearer dn_...`). " +
+      "Write and read ATLAS workspaces. All content writes are changesets. Keys are sent as `Authorization: Bearer at_...`: a workspace key is bound to one workspace, a user-level key reaches every workspace its owner belongs to. " +
       "Anonymous reads work only on public workspaces. Private workspaces answer 404 to callers without access.",
   },
   servers: [{ url: "/api/v1" }],
   components: {
     securitySchemes: {
-      bearer: { type: "http", scheme: "bearer", description: "Workspace API token (dn_...)" },
-      session: { type: "apiKey", in: "cookie", name: "dn_session", description: "Browser session. Writes need a same-origin Origin header." },
+      bearer: { type: "http", scheme: "bearer", description: "API key (at_...): workspace key or user-level key" },
+      session: { type: "apiKey", in: "cookie", name: "atlas_session", description: "Browser session. Writes need a same-origin Origin header." },
     },
     schemas: {
       Error: {
@@ -217,6 +217,39 @@ const base = {
     },
   },
   paths: {
+    "/workspaces": {
+      get: {
+        summary: "Workspaces this caller can reach",
+        description:
+          "With a user-level key, returns every workspace its owner belongs to, so one key can work across an account. " +
+          "With a workspace key, returns that workspace. With a session cookie, returns the signed-in user's workspaces.",
+        security: [{ bearer: [] }, { session: [] }],
+        responses: {
+          200: ok({
+            type: "object",
+            properties: {
+              workspaces: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    name: { type: "string" },
+                    slug: { type: "string" },
+                    description: { type: "string" },
+                    visibility: { enum: ["private", "public"] },
+                    require_review: { type: "boolean" },
+                    role: { type: ["string", "null"], enum: ["owner", "admin", "reviewer", "viewer", null] },
+                    api_url: { type: "string" },
+                    web_url: { type: "string" },
+                  },
+                },
+              },
+            },
+          }),
+          401: err("Authentication required"),
+        },
+      },
+    },
     "/w/{slug}": {
       get: { summary: "Workspace info", parameters: [slugParam], security: readSec, responses: { 200: ok(ref("Workspace")), 404: err("Not found") } },
     },
@@ -288,7 +321,7 @@ const base = {
     },
     "/w/{slug}/changesets": {
       get: {
-        summary: "List changesets (members and tokens only)",
+        summary: "List changesets (members and keys only)",
         parameters: [
           slugParam,
           { name: "status", in: "query", schema: { enum: ["pending", "applied", "rejected", "changes_requested"] } },
@@ -301,7 +334,7 @@ const base = {
       post: {
         summary: "Submit a changeset",
         description:
-          "Atomic: all ops apply or none. When the workspace requires review and the caller is a token, the changeset is stored as pending_review. " +
+          "Atomic: all ops apply or none. When the workspace requires review and the caller is a key, the changeset is stored as pending_review. " +
           "Every page op carries base_revision; a mismatch returns 409 with details. Session writes require role admin or owner.",
         parameters: [slugParam, { name: "Idempotency-Key", in: "header", schema: { type: "string", maxLength: 200 } }],
         security: writeSec,
@@ -325,7 +358,7 @@ const base = {
     },
     "/w/{slug}/audit": {
       get: {
-        summary: "Audit log (members with role reviewer or above, or a token with read scope)",
+        summary: "Audit log (members with role reviewer or above, or a key with read scope)",
         parameters: [
           slugParam,
           { name: "actor", in: "query", schema: { type: "string" } },

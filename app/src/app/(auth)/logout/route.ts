@@ -3,7 +3,7 @@ import { recordAudit } from "@/lib/audit";
 import { requestMetaFrom } from "@/lib/request";
 import { logoutUrl, sentraConfig } from "@/lib/sentra";
 
-/** Ends the dnotes session, then the SENTRA single sign-on session. POST only (no CSRF logout via links). */
+/** Ends the ATLAS session, then the SENTRA single sign-on session. POST only (no CSRF logout via links). */
 export async function POST(req: Request) {
   const origin = req.headers.get("origin");
   const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");

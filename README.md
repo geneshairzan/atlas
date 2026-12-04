@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="./app/src/app/icon.svg" width="76" height="76" alt="dnotes logo" />
+<img src="./app/src/app/icon.svg" width="76" height="76" alt="ATLAS logo" />
 
-# dnotes
+# ATLAS
 
 **Knowledge that writes itself. Reviewed like code.**
 
@@ -50,14 +50,14 @@ Team wikis written by LLM agents through an API, checked as git-style diffs, and
     </td>
     <td width="50%">
       <strong>🔐 No passwords to keep</strong><br/>
-      Sign-in is SENTRA single sign-on. dnotes stores identities and sessions, never credentials.
+      Sign-in is SENTRA single sign-on. ATLAS stores identities and sessions, never credentials.
     </td>
   </tr>
 </table>
 
 ```mermaid
 flowchart LR
-    A["Agent + dnotes skill"] -->|"POST /changesets (token)"| E["Changeset engine"]
+    A["Agent + ATLAS skill"] -->|"POST /changesets (token)"| E["Changeset engine"]
     E -->|"review off"| L["Live wiki /workspace"]
     E -->|"review on"| P["Pending: git-style diff"]
     P -->|"approve"| L
@@ -107,25 +107,25 @@ npm run dev                    # http://localhost:3100
 Need a throwaway database? One line:
 
 ```bash
-docker run -d --name dnotes-db -e POSTGRES_USER=dnotes -e POSTGRES_PASSWORD=dnotes -e POSTGRES_DB=dnotes -p 5433:5432 postgres:17
+docker run -d --name atlas-db -e POSTGRES_USER=atlas -e POSTGRES_PASSWORD=atlas -e POSTGRES_DB=atlas -p 5433:5432 postgres:17
 ```
 
-Then `DATABASE_URL=postgres://dnotes:dnotes@localhost:5433/dnotes`.
+Then `DATABASE_URL=postgres://atlas:atlas@localhost:5433/atlas`.
 
 ---
 
 ## Sign-in
 
-Identity comes from [SENTRA](https://auth.smartitechnology.com/docs) (OAuth 2.0 authorization code with PKCE `S256`). `npm run sentra:setup` creates everything dnotes needs, and is safe to run again.
+Identity comes from [SENTRA](https://auth.smartitechnology.com/docs) (OAuth 2.0 authorization code with PKCE `S256`). `npm run sentra:setup` creates everything ATLAS needs, and is safe to run again.
 
-| In SENTRA, service `dnotes` | Effect in dnotes |
+| In SENTRA, service `ATLAS` | Effect in ATLAS |
 |---|---|
 | Role `member` (default) | Can sign in and be added to workspaces. Has `workspace:create` |
 | Role `admin` | Also has `platform:admin`: opens `/admin` (users, invites, deleted workspaces) |
 | Callback URI `<APP_URL>/auth/callback` | Where SENTRA returns after sign-in |
 | Post sign-out URI `<APP_URL>/` | Where SENTRA returns after sign-out |
 
-- `SENTRA_CLIENT_ID` must equal the service id (default `dnotes`).
+- `SENTRA_CLIENT_ID` must equal the service id (default `ATLAS`).
 - The service is a public PKCE client. Set `SENTRA_CLIENT_SECRET` only if you give the service a secret.
 - Roles are read at sign-in. After changing a role, sign out and in again.
 
@@ -133,26 +133,26 @@ Identity comes from [SENTRA](https://auth.smartitechnology.com/docs) (OAuth 2.0 
 
 ## Connect an agent
 
-1. In a workspace open **API tokens** and create a token with `read` and `write`. Copy it once; it is shown a single time.
+1. Open a workspace → **Settings → API keys** and create a workspace key with `read` and `write`. Copy it once; it is shown a single time. To let one agent write to every workspace you belong to, create a **user-level key** under **Account → API keys** instead.
 2. Install the skill, then point it at your workspace:
 
 ```bash
-app/skills/dnotes/install.sh --user
-export DNOTES_URL=https://your-dnotes-host
-export DNOTES_TOKEN=dn_...
-export DNOTES_WORKSPACE=your-workspace-slug
-app/skills/dnotes/dn info
+app/skills/atlas/install.sh --user
+export ATLAS_URL=https://your-atlas-host
+export ATLAS_TOKEN=at_...
+export ATLAS_WORKSPACE=your-workspace-slug
+app/skills/atlas/atlas info
 ```
 
-3. Tell your agent what to do: *"ingest report.pdf into dnotes"*, *"what does dnotes say about NDVI?"* or *"lint dnotes"*.
+3. Tell your agent what to do: *"ingest report.pdf into ATLAS"*, *"what does ATLAS say about NDVI?"* or *"lint ATLAS"*.
 
 With review on (the default) the agent reports the review link and stops. A reviewer approves the diff in **Review**.
 
 Prefer to call the API yourself? Every write is one request:
 
 ```bash
-curl -X POST "$DNOTES_URL/api/v1/w/$DNOTES_WORKSPACE/changesets" \
-  -H "Authorization: Bearer $DNOTES_TOKEN" \
+curl -X POST "$ATLAS_URL/api/v1/w/$ATLAS_WORKSPACE/changesets" \
+  -H "Authorization: Bearer $ATLAS_TOKEN" \
   -H "Idempotency-Key: $(uuidgen)" \
   -H "Content-Type: application/json" \
   -d '{
@@ -191,7 +191,7 @@ Migrations run when the container starts.
 | `APP_URL` | Public base URL. Every sign-in redirect is built from it | Required |
 | `SENTRA_URL` | SENTRA base URL | Required |
 | `SENTRA_API_KEY` | SENTRA admin token (`snt_...`) for setup and member lookup by email | Required |
-| `SENTRA_CLIENT_ID` | SENTRA service id | `dnotes` |
+| `SENTRA_CLIENT_ID` | SENTRA service id | `ATLAS` |
 | `SENTRA_CLIENT_SECRET` | Only when the service has a secret | Empty |
 | `SESSION_HOURS` | Session length after sign-in | `12` |
 | `STORAGE_DIR` | Attachment folder | `./storage` |
@@ -213,7 +213,7 @@ The running app serves its own docs: **`/docs`** (user guide) and **`/api/docs`*
 | [**Architecture**](./docs/ARCHITECTURE.md) | Stack, routes, content model, changeset engine, ownership |
 | [**API reference**](./docs/API.md) | Endpoints, changeset body, errors, review flow |
 | [**App README**](./app/README.md) | Setup, environment, layout and commands for developers |
-| [**Agent skill**](./app/skills/dnotes/SKILL.md) | Rules the agent follows; `dn` CLI; page conventions |
+| [**Agent skill**](./app/skills/atlas/SKILL.md) | Rules the agent follows; `atlas` CLI; page conventions |
 
 ---
 
@@ -224,7 +224,7 @@ The running app serves its own docs: **`/docs`** (user guide) and **`/api/docs`*
 | `app/` | The Next.js application |
 | `app/src/lib/` | SENTRA sign-in, access, audit, changeset engine, attachments, Markdown, diff |
 | `app/src/app/` | Routes: landing, auth and admin, reader (`[workspace]`), review and audit, API (`api/v1`), docs |
-| `app/skills/dnotes/` | Agent skill, `dn` CLI, references |
+| `app/skills/atlas/` | Agent skill, `atlas` CLI, references |
 | `app/scripts/` | Migrate, seed, SENTRA setup, maintenance |
 | `docs/` | PRD, architecture, API reference |
 

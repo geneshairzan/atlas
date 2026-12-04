@@ -47,13 +47,13 @@ export async function getRole(workspaceId: string, userId: string): Promise<Role
 export async function requireWorkspaceAccess(slug: string, opts: { minRole?: Role; restPath?: string } = {}): Promise<WorkspaceAccess> {
   const { workspace, redirectTo } = await findWorkspaceBySlug(slug);
   if (!workspace) {
-    if (redirectTo) redirect(`/${redirectTo}${opts.restPath ? `/${opts.restPath}` : ""}`);
+    if (redirectTo) redirect(`/w/${redirectTo}${opts.restPath ? `/${opts.restPath}` : ""}`);
     notFound();
   }
   const user = await getSessionUser();
   const role = user ? await getRole(workspace.id, user.id) : null;
   const canRead = workspace.visibility === "public" || role !== null;
-  const here = `/${slug}${opts.restPath ? `/${opts.restPath}` : ""}`;
+  const here = `/w/${slug}${opts.restPath ? `/${opts.restPath}` : ""}`;
   if (!canRead) {
     if (!user) redirect(`/login?next=${encodeURIComponent(here)}`);
     notFound();
@@ -82,14 +82,23 @@ export function apiErrorResponse(e: unknown): Response {
 }
 
 export type ApiAuth =
-  | { kind: "token"; token: ApiToken; workspace: Workspace; actor: Actor }
+  | {
+      kind: "token";
+      token: ApiToken;
+      workspace: Workspace;
+      actor: Actor;
+      /** Set for user-level keys: the person the key acts for; null for workspace tokens. */
+      userId: string | null;
+      /** Effective role of a user-level key in this workspace; null for workspace tokens. */
+      role: Role | null;
+    }
   | { kind: "user"; user: User; role: Role | null; workspace: Workspace; actor: Actor }
   | { kind: "anonymous"; workspace: Workspace };
 
 /**
  * Authenticate an /api/v1/w/{slug}/... request.
- * Bearer token (must belong to this workspace, not revoked) or session cookie.
- * Anonymous allowed only for scope "read" on public workspaces.
+ * Bearer token (a workspace token for this workspace, or a user-level key whose owner is a
+ * member here), or session cookie. Anonymous allowed only for scope "read" on public workspaces.
  * Private workspace + no access => 404 (do not reveal existence).
  */
 export async function authenticateApi(req: Request, slug: string, scope: "read" | "write"): Promise<ApiAuth> {
@@ -99,14 +108,37 @@ export async function authenticateApi(req: Request, slug: string, scope: "read" 
   if (authz?.startsWith("Bearer ")) {
     const raw = authz.slice(7).trim();
     const [token] = await db.select().from(apiTokens).where(eq(apiTokens.tokenHash, sha256(raw))).limit(1);
-    if (!token || token.revokedAt || token.workspaceId !== workspace.id) {
+    if (!token || token.revokedAt) {
       // Do not confirm that a private workspace exists to a caller without access.
       if (workspace.visibility === "private") throw new ApiError(404, "not_found", "Workspace not found");
       throw new ApiError(401, "unauthorized", "Invalid token");
     }
+
+    let userId: string | null = null;
+    let role: Role | null = null;
+    if (token.workspaceId) {
+      if (token.workspaceId !== workspace.id) {
+        if (workspace.visibility === "private") throw new ApiError(404, "not_found", "Workspace not found");
+        throw new ApiError(401, "unauthorized", "Invalid token");
+      }
+    } else if (token.userId) {
+      // User-level key: it reaches every workspace its owner is a member of.
+      userId = token.userId;
+      role = await getRole(workspace.id, token.userId);
+      if (!role) {
+        if (workspace.visibility === "private") throw new ApiError(404, "not_found", "Workspace not found");
+        throw new ApiError(401, "unauthorized", "This key does not have access to this workspace");
+      }
+      if (scope === "write" && !roleAtLeast(role, "admin"))
+        throw new ApiError(403, "forbidden", "Your role in this workspace cannot write with a key");
+    } else {
+      if (workspace.visibility === "private") throw new ApiError(404, "not_found", "Workspace not found");
+      throw new ApiError(401, "unauthorized", "Invalid token");
+    }
+
     if (!token.scopes.includes(scope)) throw new ApiError(403, "forbidden", `Token lacks '${scope}' scope`);
     await db.update(apiTokens).set({ lastUsedAt: new Date() }).where(eq(apiTokens.id, token.id));
-    return { kind: "token", token, workspace, actor: tokenActor(token) };
+    return { kind: "token", token, workspace, actor: tokenActor(token), userId, role };
   }
   const user = await getSessionUser();
   if (user) {

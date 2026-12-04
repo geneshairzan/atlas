@@ -5,9 +5,9 @@ import { preprocess } from "../../src/lib/markdown/preprocess";
 
 describe("links helpers", () => {
   it("maps page paths to URLs", () => {
-    expect(pagePathToUrl("ws", "index")).toBe("/ws");
-    expect(pagePathToUrl("ws", "g/index")).toBe("/ws/g");
-    expect(pagePathToUrl("ws", "g/p", "x")).toBe("/ws/g/p#x");
+    expect(pagePathToUrl("ws", "index")).toBe("/w/ws");
+    expect(pagePathToUrl("ws", "g/index")).toBe("/w/ws/g");
+    expect(pagePathToUrl("ws", "g/p", "x")).toBe("/w/ws/g/p#x");
   });
   it("resolves relative links", () => {
     expect(resolveRelativeLink("../a.md", "g/p")).toEqual({ path: "a", hash: "" });

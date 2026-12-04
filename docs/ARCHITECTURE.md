@@ -1,4 +1,4 @@
-# dnotes: Architecture and build contract
+# ATLAS: Architecture and build contract
 
 | Field | Value |
 |---|---|
@@ -12,7 +12,7 @@
 |---|---|
 | App | Next.js 15 App Router, TypeScript 5, React 19, server components + server actions |
 | DB | PostgreSQL (any instance via `DATABASE_URL`), Drizzle ORM, SQL migrations in `app/drizzle/` |
-| Identity | SENTRA (OIDC authorization code + PKCE). dnotes keeps a local session (`dn_session` cookie, sha256 in DB) |
+| Identity | SENTRA (OIDC authorization code + PKCE). ATLAS keeps a local session (`at_session` cookie, sha256 in DB) |
 | Deploy | Standalone Docker image, migrations at start, same model as SENTRA (Section 9) |
 | Markdown | unified: remark-parse, remark-gfm, remark-directive, remark-rehype, rehype-sanitize, rehype-slug, rehype-autolink-headings |
 | Diff | `diff` package (v9, own types) |
@@ -25,7 +25,7 @@ Commands (run in `app/`):
 |---|---|
 | `npm run db:migrate` | Apply migrations (`drizzle/`) |
 | `npm run db:generate` | Create a migration after a schema change |
-| `npm run sentra:setup` | Register the dnotes service, roles and permissions in SENTRA |
+| `npm run sentra:setup` | Register the ATLAS service, roles and permissions in SENTRA |
 | `npm run maintenance` | Purge unlinked attachments and workspaces deleted more than 30 days ago |
 | `npm run db:seed` | Demo workspace owned by `SEED_OWNER_EMAIL` (a SENTRA account) |
 | `npm run dev` | Dev server on 3100 |
@@ -41,32 +41,36 @@ Commands (run in `app/`):
 | `src/lib/auth.ts` | `createSession`, `destroySession`, `currentSessionId`, `getSessionUser`, `requireUser`, `safeNext`, `upsertUserFromSentra` |
 | `src/lib/sentra.ts`, `src/lib/sentra-admin.ts` | `authorizeUrl`, `exchangeCode`, `userInfo`, `logoutUrl`, `deriveFlags`; admin API: `findSentraUserByEmail`, `adminFetch`, `sentraConfig` |
 | `src/lib/access.ts` | `requireWorkspaceAccess(slug, {minRole, restPath})`, `findWorkspaceBySlug`, `getRole`, `roleAtLeast`, `authenticateApi(req, slug, scope)`, `tokenAllowsGroup`, `ApiError`, `apiErrorResponse`, `userActor`, `tokenActor` |
+| `src/lib/usernames.ts` | Public handles for `/[username]`: generate on first sign-in, reserve route words, case-insensitive lookup |
+| `src/lib/dashboard.ts` | `getDashboard(userId)`: workspaces, per-workspace counts, pending review queue and recent changesets |
 | `src/lib/audit.ts` | `recordAudit(event, tx?)`, `Actor` |
 | `src/lib/request.ts` | `requestMeta()`, `requestMetaFrom(req)` |
-| `src/lib/crypto.ts` | `sha256`, `randomToken`, `newApiToken` |
+| `src/lib/crypto.ts` | `sha256`, `randomToken`, `newApiToken` (`at_…`) |
 | `src/lib/slug.ts` | `slugify`, `validateWorkspaceSlug`, `validatePathSegment`, `parsePagePath`, `RESERVED_SLUGS` |
 | `src/lib/tree.ts` | `getWorkspaceTree(workspaceId)` |
 | `src/lib/pages.ts` | `getLivePage(workspaceId, path)` |
 | `src/lib/search.ts` | `searchPages(workspaceId, q, limit)` |
 | `src/app/layout.tsx`, `src/app/globals.css` | Root HTML, theme tokens (`--dn-*`), primitives (`.dn-btn`, `.dn-input`, `.dn-table`, `.dn-badge`, `.dn-banner`, `.dn-card`) |
 
+Keys come in two shapes: a **workspace key** (`api_tokens.workspace_id`) is bound to one workspace and may be group-restricted; a **user key** (`api_tokens.user_id`) authenticates as its owner across every workspace the owner belongs to, and needs role `admin` or `owner` to write.
+
 ## 3. Routes
 
 | URL | Owner |
 |---|---|
-| `/` (what dnotes is + workspaces), `/login`, `/auth/start`, `/auth/callback`, `/logout` (POST), `/account`, `/new`, `/admin`, `/api/health` | A |
-| `/[workspace]` and `/[workspace]/[...path]` (reader) | C |
-| `/[workspace]/layout.tsx` (shell: header, search box, nav drawer, user menu, theme toggle, links to `_/review`, `_/audit`, `_/settings`) | C |
-| `/[workspace]/_/search`, `/[workspace]/_/history/[...path]` | C |
-| `/[workspace]/_/settings`, `_/members`, `_/tokens`, `_/groups` | A |
-| `/[workspace]/_/review`, `_/review/[number]`, `_/audit` | D |
+| `/` (what ATLAS is + public workspaces), `/login`, `/auth/start`, `/auth/callback`, `/logout` (POST), `/account`, `/new`, `/admin`, `/api/health` | A |
+| `/[username]` (user dashboard: workspaces, pending reviews, totals, recent activity) | A |
+| `/w/[workspace]` and `/w/[workspace]/[...path]` (reader) | C |
+| `/w/[workspace]/_/search`, `/w/[workspace]/_/history/[...path]` | C |
+| `/w/[workspace]/_/settings`, `_/members`, `_/tokens`, `_/groups` | A |
+| `/w/[workspace]/_/review`, `_/review/[number]`, `_/audit` | D |
 | `/api/v1/**` except audit | B |
 | `/api/v1/w/[slug]/audit` (+ export) | D |
 
 Rules:
-- On disk the system folder is `src/app/[workspace]/%5F/` (Next.js skips folders that start with `_`; `%5F` is the encoded form and serves `/[workspace]/_/…`). Never create `src/app/[workspace]/_/`.
+- On disk the system folder is `src/app/w/[workspace]/%5F/` (Next.js skips folders that start with `_`; `%5F` is the encoded form and serves `/w/[workspace]/_/…`). Never create `src/app/w/[workspace]/_/`.
 - `_` is the reserved system segment inside a workspace. Group and page slugs match `^[a-z0-9]…`, so they never collide.
-- Pages under `/[workspace]/_/…` render inside the C shell. They must work before C lands (the shell only wraps `children`).
+- Pages under `/w/[workspace]/_/…` render inside the C shell. They must work before C lands (the shell only wraps `children`).
 - Private workspace without access: 404 (signed in) or login redirect (anonymous). Never reveal existence.
 
 ## 4. Content model
@@ -102,13 +106,13 @@ export type SubmitResult = {
 };
 
 /** Validate, then apply now or store pending.
- *  Pending when workspace.requireReview AND actor is a token.
+ *  Pending when workspace.requireReview AND actor is a key.
  *  Human members with role >= admin apply immediately (admin UI: groups). Others: 403.
  *  Throws ApiError: 400 invalid, 403 scope/group, 409 conflict (details: [{path, expected, current}]). */
 export async function submitChangeset(ws: Workspace, actor: Actor, input: SubmitInput, meta?: RequestMeta, auth?: ApiAuth): Promise<SubmitResult>;
 
 /** Reviewer >= "reviewer" role. Re-checks bases (409 stale). Blocks self-approval
- *  (reviewer created the token) unless ws.allowSelfApproval. Applies atomically. */
+ *  (reviewer owns the key) unless ws.allowSelfApproval. Applies atomically. */
 export async function approveChangeset(ws: Workspace, reviewer: User, changesetId: string, meta?: RequestMeta): Promise<Changeset>;
 export async function rejectChangeset(ws: Workspace, reviewer: User, changesetId: string, note: string, meta?: RequestMeta): Promise<Changeset>;
 export async function requestChanges(ws: Workspace, reviewer: User, changesetId: string, note: string, meta?: RequestMeta): Promise<Changeset>;
@@ -133,7 +137,7 @@ Apply rules: one transaction; one revision per touched page; `pages.headRevision
 
 ## 6. API (owner B; audit route owner D)
 
-Base `/api/v1/w/{slug}`. JSON errors: `{error:{code,message,details}}`. Auth: `Authorization: Bearer dn_…` or session cookie.
+Base `/api/v1/w/{slug}`. JSON errors: `{error:{code,message,details}}`. Auth: `Authorization: Bearer at_…` or session cookie.
 
 | Method | Path | Scope | Notes |
 |---|---|---|---|
@@ -157,11 +161,11 @@ Base `/api/v1/w/{slug}`. JSON errors: `{error:{code,message,details}}`. Auth: `A
 
 | Agent | Owns (only touch these) |
 |---|---|
-| A: Auth and admin | `src/app/(auth)/**`, `src/app/page.tsx`, `src/app/new/**`, `src/app/admin/**`, `src/app/[workspace]/_/{settings,members,tokens,groups}/**`, `src/lib/workspaces.ts`, `src/lib/invites.ts`, `src/styles/admin.css`, `scripts/seed.ts` |
+| A: Auth and admin | `src/app/(auth)/**`, `src/app/page.tsx`, `src/app/new/**`, `src/app/admin/**`, `src/app/w/[workspace]/_/{settings,members,tokens,groups}/**`, `src/lib/workspaces.ts`, `src/lib/invites.ts`, `src/styles/admin.css`, `scripts/seed.ts` |
 | B: API and engine | `src/lib/changesets/**`, `src/lib/attachments.ts`, `src/lib/storage.ts`, `src/app/api/v1/**` (not `audit`), `scripts/purge-attachments.ts`, `tests/engine/**` |
-| C: Reader | `src/app/[workspace]/layout.tsx`, `src/app/[workspace]/[[...path]]/**`, `src/app/[workspace]/_/{search,history}/**`, `src/lib/markdown/**`, `src/components/reader/**`, `src/styles/reader.css`, `tests/markdown/**` |
-| D: Review and audit | `src/app/[workspace]/_/{review,audit}/**`, `src/app/api/v1/w/[slug]/audit/**`, `src/lib/diff/**`, `src/components/review/**`, `src/styles/diff.css`, `tests/diff/**` |
-| E: Skill and docs | `skills/dnotes/**`, `docs/API.md`, `app/README.md`, `src/lib/templates/schema-page.md` |
+| C: Reader | `src/app/w/[workspace]/layout.tsx`, `src/app/w/[workspace]/[[...path]]/**`, `src/app/w/[workspace]/_/{search,history}/**`, `src/lib/markdown/**`, `src/components/reader/**`, `src/styles/reader.css`, `tests/markdown/**` |
+| D: Review and audit | `src/app/w/[workspace]/_/{review,audit}/**`, `src/app/api/v1/w/[slug]/audit/**`, `src/lib/diff/**`, `src/components/review/**`, `src/styles/diff.css`, `tests/diff/**` |
+| E: Skill and docs | `skills/atlas/**`, `docs/API.md`, `app/README.md`, `src/lib/templates/schema-page.md` |
 
 Shared rules for every agent:
 - Do not edit files outside your ownership. Need a foundation change or a new dependency: do not install; list it in your final report.
@@ -191,7 +195,7 @@ Sign-in flow:
 | 2 | SENTRA signs the user in and redirects to `APP_URL/auth/callback?code&state` |
 | 3 | Callback checks state, exchanges the code (`/oauth/token`), reads `/oauth/userinfo`, revokes the refresh token (not needed) |
 | 4 | `upsertUserFromSentra`: local user keyed by `auth_id`; flags from permissions; pending invites applied for a verified email |
-| 5 | dnotes session cookie; audit `session.start` |
+| 5 | ATLAS session cookie; audit `session.start` |
 | Sign-out | POST `/logout`: delete session, audit `session.end`, redirect to SENTRA `/oauth/logout` |
 
 Deployment (same model as SENTRA, for Dokploy or any Docker host):

@@ -8,13 +8,14 @@ import { randomToken, sha256 } from "./crypto";
 import { recordAudit } from "./audit";
 import type { RequestMeta } from "./request";
 import { deriveFlags, type SentraUserInfo } from "./sentra";
+import { ensureUsername } from "./usernames";
 
 /**
  * Sign-in is delegated to SENTRA (see src/lib/sentra.ts and /auth/*).
- * dnotes keeps its own short session cookie after a successful SENTRA sign-in.
+ * ATLAS keeps its own short session cookie after a successful SENTRA sign-in.
  * Re-authentication is silent while the SENTRA single sign-on session is alive.
  */
-export const SESSION_COOKIE = "dn_session";
+export const SESSION_COOKIE = "atlas_session";
 const SESSION_HOURS = Number(process.env.SESSION_HOURS ?? 12);
 
 const cookieBase = () => ({
@@ -95,7 +96,7 @@ export async function upsertUserFromSentra(info: SentraUserInfo, meta?: RequestM
     sentraRoles: info.roles,
     lastLoginAt: new Date(),
   };
-  return db.transaction(async (tx) => {
+  const user = await db.transaction(async (tx) => {
     const [existing] = await tx.select().from(users).where(eq(users.sentraId, info.auth_id)).limit(1);
     let user: User;
     if (existing) {
@@ -126,4 +127,6 @@ export async function upsertUserFromSentra(info: SentraUserInfo, meta?: RequestM
     }
     return user;
   });
+  // Outside the transaction: the new row must be visible before the handle is chosen.
+  return ensureUsername(user);
 }

@@ -1,11 +1,11 @@
-import { and, desc, eq, gt } from "drizzle-orm";
+import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { members, sessions, workspaces } from "@/db/schema";
+import { apiTokens, members, sessions, workspaces } from "@/db/schema";
 import { currentSessionId, requireUser } from "@/lib/auth";
 import { sentraConfig } from "@/lib/sentra";
 import { ActionForm } from "../admin/_components/ActionForm";
 import { TopBar } from "../admin/_components/TopBar";
-import { revokeOtherSessionsAction, revokeSessionAction } from "./actions";
+import { createUserTokenAction, revokeOtherSessionsAction, revokeSessionAction, revokeUserTokenAction } from "./actions";
 
 export const metadata = { title: "Account" };
 export const dynamic = "force-dynamic";
@@ -15,11 +15,14 @@ const fmt = (d: Date | null) => (d ? d.toISOString().slice(0, 16).replace("T", "
 export default async function AccountPage() {
   const user = await requireUser("/account");
   const current = await currentSessionId();
-  const [rows, ws] = await Promise.all([
+  const [rows, ws, keys] = await Promise.all([
     db.select().from(sessions).where(and(eq(sessions.userId, user.id), gt(sessions.expiresAt, new Date()))).orderBy(desc(sessions.createdAt)),
     db.select({ name: workspaces.name, slug: workspaces.slug, role: members.role })
       .from(members).innerJoin(workspaces, eq(workspaces.id, members.workspaceId))
       .where(eq(members.userId, user.id)).orderBy(workspaces.name),
+    db.select().from(apiTokens)
+      .where(and(eq(apiTokens.userId, user.id), isNull(apiTokens.workspaceId)))
+      .orderBy(desc(apiTokens.createdAt)),
   ]);
   const sentra = sentraConfig().url;
   return (
@@ -32,6 +35,7 @@ export default async function AccountPage() {
           <table className="dn-table">
             <tbody>
               <tr><th>Name</th><td>{user.name}</td></tr>
+              <tr><th>Dashboard</th><td>{user.username ? <a href={`/${user.username}`}>@{user.username}</a> : <span className="dn-muted">not set yet</span>}</td></tr>
               <tr><th>Email</th><td>{user.email}{!user.emailVerified && <span className="dn-muted"> (unverified)</span>}</td></tr>
               <tr><th>SENTRA id</th><td><code>{user.sentraId}</code></td></tr>
               <tr><th>SENTRA roles</th><td>{user.sentraRoles.join(", ") || "none"}</td></tr>
@@ -46,8 +50,55 @@ export default async function AccountPage() {
           <table className="dn-table">
             <thead><tr><th>Workspace</th><th>Role</th></tr></thead>
             <tbody>
-              {ws.map((w) => <tr key={w.slug}><td><a href={`/${w.slug}`}>{w.name}</a></td><td>{w.role}</td></tr>)}
+              {ws.map((w) => <tr key={w.slug}><td><a href={`/w/${w.slug}`}>{w.name}</a></td><td>{w.role}</td></tr>)}
               {!ws.length && <tr><td colSpan={2} className="dn-muted">Not a member of any workspace.</td></tr>}
+            </tbody>
+          </table>
+        </section>
+
+        <section className="dn-section">
+          <h2>API keys</h2>
+          <p className="dn-hint">
+            A user-level key works in every workspace you belong to, using your role there (admin or owner to write).
+            Workspace-scoped keys still exist under each workspace&apos;s settings.
+          </p>
+          <div className="dn-card dn-section">
+            <ActionForm action={createUserTokenAction} submitLabel="Create key" resetOnSuccess>
+              <div className="dn-field">
+                <label htmlFor="key-name">Name</label>
+                <input id="key-name" name="name" required maxLength={60} placeholder="e.g. personal-agent" className="dn-input" />
+              </div>
+              <div className="dn-field">
+                <label>Scopes</label>
+                <div className="dn-radio-row">
+                  <label className="dn-check"><input type="checkbox" name="scope_read" defaultChecked /> <span>read</span></label>
+                  <label className="dn-check"><input type="checkbox" name="scope_write" defaultChecked /> <span>write (includes read)</span></label>
+                </div>
+              </div>
+            </ActionForm>
+          </div>
+          <table className="dn-table">
+            <thead><tr><th>Name</th><th>Key</th><th>Scopes</th><th>Workspaces</th><th>Last used</th><th>Status</th><th /></tr></thead>
+            <tbody>
+              {keys.map((k) => (
+                <tr key={k.id}>
+                  <td>{k.name}</td>
+                  <td><code>{k.prefix}…</code></td>
+                  <td>{k.scopes.join(", ")}</td>
+                  <td>All you belong to</td>
+                  <td>{fmt(k.lastUsedAt)}</td>
+                  <td>{k.revokedAt ? <span className="dn-badge dn-badge--danger">Revoked</span> : <span className="dn-badge dn-badge--ok">Active</span>}</td>
+                  <td className="dn-row-actions">
+                    {!k.revokedAt && (
+                      <ActionForm action={revokeUserTokenAction} submitLabel="Revoke" submitClass="dn-btn dn-btn--sm dn-btn--danger" inline
+                        confirm={`Revoke key "${k.name}"? Agents using it stop working immediately.`}>
+                        <input type="hidden" name="id" value={k.id} />
+                      </ActionForm>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {!keys.length && <tr><td colSpan={7} className="dn-muted">No user-level keys yet.</td></tr>}
             </tbody>
           </table>
         </section>

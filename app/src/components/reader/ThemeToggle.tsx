@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
 
-/** Light/dark toggle. Stores the choice in localStorage "dn-theme" and sets html[data-theme]. */
+/** Light/dark toggle. Stores the choice in localStorage "atlas-theme" and sets html[data-theme]. */
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<"light" | "dark" | null>(null);
+  const [theme, setTheme] = useState<"light" | "dark">("dark");
   useEffect(() => {
-    setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+    setTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
   }, []);
   const next = theme === "dark" ? "light" : "dark";
   return (
@@ -16,11 +16,11 @@ export function ThemeToggle() {
       title={`Switch to ${next} mode`}
       onClick={() => {
         document.documentElement.dataset.theme = next;
-        try { localStorage.setItem("dn-theme", next); } catch {}
+        try { localStorage.setItem("atlas-theme", next); } catch {}
         setTheme(next);
       }}
     >
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
         {theme === "dark" ? (
           <path fill="currentColor" d="M12 18a6 6 0 1 1 0-12 6 6 0 0 1 0 12m0-14a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm-1-3h2v3h-2V1zm0 19h2v3h-2v-3zM1 11h3v2H1v-2zm19 0h3v2h-3v-2z" />
         ) : (

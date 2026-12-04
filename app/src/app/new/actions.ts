@@ -35,5 +35,5 @@ export async function createWorkspaceAction(_prev: ActionState, fd: FormData): P
     if ((e as { code?: string }).code === "23505") return fail("This slug is already taken.");
     throw e;
   }
-  redirect(`/${slug}`);
+  redirect(`/w/${slug}`);
 }

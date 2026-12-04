@@ -1,4 +1,4 @@
-# dnotes
+# ATLAS
 
 Multi-workspace knowledge system. Each workspace is a wiki written and maintained by an LLM agent through the API. People read, review and administer.
 
@@ -7,7 +7,7 @@ Multi-workspace knowledge system. Each workspace is a wiki written and maintaine
 | Product spec | [`../docs/PRD.md`](../docs/PRD.md) |
 | Architecture and module contract | [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) |
 | API reference | [`../docs/API.md`](../docs/API.md) |
-| Agent skill | [`skills/dnotes/`](skills/dnotes/SKILL.md) |
+| Agent skill | [`skills/atlas/`](skills/atlas/SKILL.md) |
 | Dev URL | http://localhost:3100 |
 
 ## How it works
@@ -24,9 +24,9 @@ Multi-workspace knowledge system. Each workspace is a wiki written and maintaine
 
 ## Sign-in
 
-Identity comes from **SENTRA** (OIDC single sign-on). dnotes stores no passwords.
+Identity comes from **SENTRA** (OIDC single sign-on). ATLAS stores no passwords.
 
-| SENTRA (service `dnotes`) | dnotes effect |
+| SENTRA (service `ATLAS`) | ATLAS effect |
 |---|---|
 | Any account that signs in | Gets role `member` (default) |
 | Permission `workspace:create` | Can create workspaces (granted to `member` by default) |
@@ -51,9 +51,9 @@ npm run dev                   # http://localhost:3100
 | `APP_URL` | Public base URL (SENTRA redirect URIs, review links) |
 | `SENTRA_URL` | SENTRA base URL |
 | `SENTRA_API_KEY` | SENTRA admin token (`snt_...`): setup, member lookup by email, seed |
-| `SENTRA_CLIENT_ID` | SENTRA service id (default `dnotes`) |
+| `SENTRA_CLIENT_ID` | SENTRA service id (default `ATLAS`) |
 | `SENTRA_CLIENT_SECRET` | Only when the SENTRA service has a client secret |
-| `SESSION_HOURS` | dnotes session length after sign-in (default 12) |
+| `SESSION_HOURS` | ATLAS session length after sign-in (default 12) |
 | `STORAGE_DIR` | Attachment files (default `./storage`) |
 | `MAX_UPLOAD_BYTES` | Upload limit (default 25 MB) |
 | `RATE_LIMIT_READ_PER_MIN`, `RATE_LIMIT_WRITE_PER_MIN` | API limits per token or IP (0 disables) |
@@ -76,9 +76,9 @@ Migrations run at container start (`docker-entrypoint.sh`).
 ## Connect an agent
 
 1. In the workspace: Settings, API tokens → create a token with `read` and `write`.
-2. Install the skill: `skills/dnotes/install.sh --user` (or `--project <dir>`).
-3. Set `DNOTES_URL=http://localhost:3100`, `DNOTES_TOKEN=dn_…`, `DNOTES_WORKSPACE=<slug>`.
-4. Check: `skills/dnotes/dn info`.
+2. Install the skill: `skills/atlas/install.sh --user` (or `--project <dir>`).
+3. Set `ATLAS_URL=http://localhost:3100`, `ATLAS_TOKEN=at_…`, `ATLAS_WORKSPACE=<slug>`.
+4. Check: `skills/atlas/atlas info`.
 5. Install the default `schema` page from `src/lib/templates/schema-page.md` (the skill offers this on first run).
 
 ## Layout
@@ -87,9 +87,9 @@ Migrations run at container start (`docker-entrypoint.sh`).
 |---|---|
 | `src/db/` | Drizzle schema and client |
 | `src/lib/` | SENTRA sign-in, access, audit, changeset engine, attachments, markdown, diff |
-| `src/app/` | Routes: auth and admin, reader (`[workspace]`), review and audit (`[workspace]/_/…`), API (`api/v1`) |
+| `src/app/` | Routes: home and auth, user dashboard (`[username]`), admin, reader (`w/[workspace]`), review and audit (`w/[workspace]/_/…`), API (`api/v1`), docs |
 | `src/styles/` | Feature CSS (reader, diff, admin) |
-| `skills/dnotes/` | Agent skill, `dn` CLI, references |
+| `skills/atlas/` | Agent skill, `atlas` CLI, references |
 | `scripts/` | Migrate, seed, SENTRA setup, maintenance |
 | `storage/` | Attachment files (git-ignored) |
 | `tests/` | vitest |

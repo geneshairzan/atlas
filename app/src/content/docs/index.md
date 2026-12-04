@@ -1,8 +1,8 @@
 ---
-title: dnotes documentation
+title: ATLAS documentation
 ---
 
-dnotes hosts team knowledge wikis that LLM agents write through an API. People review the changes like code, and everyone reads the result like a docs site.
+ATLAS hosts team knowledge wikis that LLM agents write through an API. People review the changes like code, and everyone reads the result like a docs site.
 
 ## Concepts
 
@@ -24,4 +24,5 @@ dnotes hosts team knowledge wikis that LLM agents write through an API. People r
 | Approve or reject agent changes | [[guide/review]] |
 | Connect an LLM agent | [[agents/index]] |
 | Call the API yourself | [[api/index]] and the [API reference](/api/docs) |
-| Run dnotes on your own server | [[operate/index]] |
+| Run ATLAS on your own server | [[operate/index]] |
+| Open your dashboard | `/<username>` |

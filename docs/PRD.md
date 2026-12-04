@@ -1,17 +1,17 @@
-# dnotes: Product Requirements Document
+# ATLAS: Product Requirements Document
 
 | Field | Value |
 |---|---|
-| Product | dnotes |
+| Product | ATLAS |
 | Author | Genesha Irzan |
 | Status | v1.0 (built; decisions in Section 14) |
 | Date | 2026-12-04 |
 
 ## 1. Summary
 
-- dnotes is a multi-workspace knowledge management system.
+- ATLAS is a multi-workspace knowledge management system.
 - Each workspace is an LLM-maintained wiki, like the local wiki at `http://localhost:10001/`, but hosted, multi-user and access-controlled.
-- Content is written **only through an API**, by LLM agents using a dnotes skill. Humans read, review and administer. They do not type pages.
+- Content is written **only through an API**, by LLM agents using a ATLAS skill. Humans read, review and administer. They do not type pages.
 - Pattern source: Karpathy "LLM Wiki" (raw sources, wiki pages, schema; operations: ingest, query, lint; files: `index.md`, `log.md`).
 - Each workspace can require **review** of agent writes. Review shows a git-style diff.
 - Every change in a workspace is logged.
@@ -68,13 +68,13 @@ Special pages per workspace (written by the agent, like the wiki pattern):
 
 | ID | Requirement |
 |---|---|
-| AUTH-1 | Sign-in is delegated to **SENTRA** (OAuth 2.0 authorization code + PKCE S256, public client `dnotes`). dnotes stores no passwords |
-| AUTH-2 | After sign-in, dnotes reads `/oauth/userinfo` and mirrors the user locally, keyed by SENTRA `auth_id`. Name, email, roles and permissions refresh on every sign-in |
-| AUTH-3 | dnotes session cookie (HttpOnly, Secure, SameSite=Lax), `SESSION_HOURS` long (default 12). Re-sign-in is silent while the SENTRA session is alive |
+| AUTH-1 | Sign-in is delegated to **SENTRA** (OAuth 2.0 authorization code + PKCE S256, public client `ATLAS`). ATLAS stores no passwords |
+| AUTH-2 | After sign-in, ATLAS reads `/oauth/userinfo` and mirrors the user locally, keyed by SENTRA `auth_id`. Name, email, roles and permissions refresh on every sign-in |
+| AUTH-3 | ATLAS session cookie (HttpOnly, Secure, SameSite=Lax), `SESSION_HOURS` long (default 12). Re-sign-in is silent while the SENTRA session is alive |
 | AUTH-4 | Passwords, lockout, bans, Google sign-in and email verification are handled by SENTRA |
 | AUTH-5 | Users can list and revoke their own sessions (`/account`) |
-| AUTH-6 | Sign-out ends the dnotes session and the SENTRA single sign-on session |
-| AUTH-7 | SENTRA permissions in the `dnotes` service: `workspace:create` (create workspaces), `platform:admin` (platform admin). `npm run sentra:setup` registers the service, roles `member` (default) and `admin`, and redirect URIs using `SENTRA_API_KEY` |
+| AUTH-6 | Sign-out ends the ATLAS session and the SENTRA single sign-on session |
+| AUTH-7 | SENTRA permissions in the `ATLAS` service: `workspace:create` (create workspaces), `platform:admin` (platform admin). `npm run sentra:setup` registers the service, roles `member` (default) and `admin`, and redirect URIs using `SENTRA_API_KEY` |
 | AUTH-8 | Configuration: `SENTRA_URL`, `SENTRA_API_KEY` (admin `snt_...` token), optional `SENTRA_CLIENT_ID` and `SENTRA_CLIENT_SECRET` |
 
 ### 5.2 Workspace
@@ -119,7 +119,7 @@ Special pages per workspace (written by the agent, like the wiki pattern):
 | ID | Requirement |
 |---|---|
 | API-1 | All content writes go through `/api/v1`. The web UI has no page editor |
-| API-2 | Auth by workspace-scoped API token (`Authorization: Bearer`). Token shown once; stored hashed |
+| API-2 | Auth by API key (`Authorization: Bearer at_…`): a workspace key bound to one workspace, or a user-level key that reaches every workspace its owner belongs to. Shown once; stored hashed |
 | API-3 | Token scopes: `read`, `write`. Optional restriction to specific groups **[A]** |
 | API-4 | Writes are changesets (atomic: all operations succeed or none) |
 | API-5 | Each operation carries `base_revision`; mismatch returns `409 conflict` with the current revision (no silent overwrite) |
@@ -174,7 +174,7 @@ See Section 9.
 | ATT-3 | Original stored immutable, keyed by SHA-256. Same hash in the same workspace is deduplicated |
 | ATT-4 | Max file size 25 MB **[A]**; configurable per platform |
 | ATT-5 | Pages link or embed attachments by id: `[Report](att:abc123)` for a download link, `![alt](att:abc123)` for an inline image. Images display inline; other types show as download links with filename, type and size |
-| ATT-6 | Because content is not extracted, anything the agent needs from a file must be written into a page by the agent (it reads the file itself, outside dnotes) |
+| ATT-6 | Because content is not extracted, anything the agent needs from a file must be written into a page by the agent (it reads the file itself, outside ATLAS) |
 | ATT-7 | Upload is audited. Under review, an attachment is visible to readers only once a live page links it. Unlinked uploads are purged after 7 days **[A]** |
 | ATT-8 | Safe serving: `Content-Disposition` and `X-Content-Type-Options: nosniff`; images inline only for the allow-listed raster types; no SVG, HTML or macro-enabled formats; malware scan on upload |
 | ATT-9 | Access follows the workspace: private needs membership; public is public (for linked attachments) |
@@ -182,11 +182,11 @@ See Section 9.
 
 ## 6. Agent skill (deliverable)
 
-A skill, `dnotes`, shipped in this repo (`app/skills/dnotes/`) and installable into any agent tool that reads skills.
+A skill, `ATLAS`, shipped in this repo (`app/skills/atlas/`) and installable into any agent tool that reads skills.
 
 | Item | Content |
 |---|---|
-| Config | `DNOTES_URL`, `DNOTES_TOKEN`, `DNOTES_WORKSPACE` |
+| Config | `ATLAS_URL`, `ATLAS_TOKEN`, `ATLAS_WORKSPACE` |
 | Start of every session | Fetch workspace info, schema page, `index`, tail of `log` |
 | Ingest | Read the source file locally; upload it via `/attachments` so pages can link it; read relevant pages; write summary page; update entity and topic pages; update `index`; append `log`. All in **one changeset**. A source may touch 10 to 15 pages |
 | Query | Read `index`, drill into pages, answer with citations. If the answer is worth keeping, write it back as a page (changeset) |
@@ -272,7 +272,7 @@ A skill, `dnotes`, shipped in this repo (`app/skills/dnotes/`) and installable i
 | M1 | Auth, workspace create (name, slug, visibility), URL routing, member roles, reader UI | Two users, two workspaces, isolation tested |
 | M2 | API tokens, changeset write, revisions, groups, audit log | Agent writes a page set; every change in audit |
 | M3 | Review toggle, pending queue, git-style diff, approve and reject | Review on and off both pass end-to-end tests |
-| M4 | Skill (`dnotes`): ingest, query, lint; schema page template | Agent ingests a source into a fresh workspace |
+| M4 | Skill (`ATLAS`): ingest, query, lint; schema page template | Agent ingests a source into a fresh workspace |
 | M5 | Search, backlinks, history diff, export, hardening: SENTRA sign-in, API rate limits, workspace restore and purge, maintenance job, session list | Done; malware scan hook still a no-op |
 
 ## 14. Open questions and assumptions

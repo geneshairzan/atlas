@@ -14,7 +14,7 @@ export default async function NewWorkspacePage() {
         <main className="dn-page-narrow">
           <h1>New workspace</h1>
           <div className="dn-banner dn-banner--warn">
-            Your SENTRA account does not have the <code>workspace:create</code> permission for dnotes. Ask a SENTRA administrator, then sign in again.
+            Your SENTRA account does not have the <code>workspace:create</code> permission for ATLAS. Ask a SENTRA administrator, then sign in again.
           </div>
         </main>
       </>

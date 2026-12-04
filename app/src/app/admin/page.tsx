@@ -54,7 +54,7 @@ export default async function AdminPage() {
         <section className="dn-section">
           <h2>Users</h2>
           <table className="dn-table">
-            <thead><tr><th>Name</th><th>Email</th><th>SENTRA id</th><th>SENTRA roles</th><th>dnotes</th><th>Last sign-in</th></tr></thead>
+            <thead><tr><th>Name</th><th>Email</th><th>SENTRA id</th><th>SENTRA roles</th><th>ATLAS</th><th>Last sign-in</th></tr></thead>
             <tbody>
               {userRows.map((u) => (
                 <tr key={u.id}>
@@ -83,7 +83,7 @@ export default async function AdminPage() {
               {inviteRows.map(({ invite, wsName, wsSlug }) => (
                 <tr key={invite.id}>
                   <td>{invite.email}</td>
-                  <td><a href={`/${wsSlug}`}>{wsName}</a></td>
+                  <td><a href={`/w/${wsSlug}`}>{wsName}</a></td>
                   <td>{invite.role}</td>
                   <td>{fmt(invite.expiresAt)}</td>
                   <td className="dn-row-actions">

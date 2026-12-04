@@ -4,7 +4,7 @@ import { safeNext } from "@/lib/auth";
 import { randomToken } from "@/lib/crypto";
 import { authorizeUrl, sentraConfig } from "@/lib/sentra";
 
-const PKCE_COOKIE = "dn_pkce";
+const PKCE_COOKIE = "atlas_pkce";
 
 /** Starts SENTRA sign-in: PKCE verifier + state in a short-lived httpOnly cookie, then redirect to /oauth/authorize. */
 export async function GET(req: Request) {

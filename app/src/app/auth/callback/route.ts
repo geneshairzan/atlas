@@ -5,7 +5,7 @@ import { recordAudit } from "@/lib/audit";
 import { requestMetaFrom } from "@/lib/request";
 import { exchangeCode, revokeRefreshToken, sentraConfig, SentraError, userInfo } from "@/lib/sentra";
 
-const PKCE_COOKIE = "dn_pkce";
+const PKCE_COOKIE = "atlas_pkce";
 
 /** Redirects use APP_URL: behind a proxy, req.url carries the container bind address (for example 0.0.0.0:3100). */
 const to = (path: string) => Response.redirect(new URL(path, sentraConfig().appUrl), 303);
@@ -48,7 +48,7 @@ export async function GET(req: Request) {
   try {
     const tokens = await exchangeCode(code, saved.verifier);
     const info = await userInfo(tokens.access_token);
-    // dnotes keeps its own session; the SENTRA refresh token is not needed.
+    // ATLAS keeps its own session; the SENTRA refresh token is not needed.
     if (tokens.refresh_token) await revokeRefreshToken(tokens.refresh_token);
     const user = await upsertUserFromSentra(info, meta);
     await createSession(user.id, meta);

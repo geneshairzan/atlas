@@ -30,7 +30,7 @@ export async function TopBar() {
       )}
       <span className="dn-topbar__spacer" />
       {user ? (
-        <AvatarMenu initial={initial} name={user.name} email={user.email} admin={user.isPlatformAdmin} />
+        <AvatarMenu initial={initial} name={user.name} email={user.email} admin={user.isPlatformAdmin} username={user.username} />
       ) : (
         <Link href="/login">Sign in</Link>
       )}

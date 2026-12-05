@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { roleAtLeast } from "@/lib/access";
+import { workspaceUrl, workspaceSystemUrl } from "@/lib/markdown/links";
 import type { DashboardWorkspace, PendingItem } from "@/lib/dashboard";
 import { formatDateTime } from "@/lib/format";
 import { ROLE_LABEL } from "@/lib/workspaces";
+
+const wsBase = (p: Pick<PendingItem, "workspaceOwner" | "workspaceSlug">) => workspaceUrl(p.workspaceOwner, p.workspaceSlug);
 
 export function Stat({ label, value, accent, text }: { label: string; value: React.ReactNode; accent?: boolean; text?: boolean }) {
   return (
@@ -44,7 +47,7 @@ export function PendingTable({ items, showWorkspace = true }: { items: PendingIt
               <td className="dash-ellipsis">{p.message.split("\n")[0]}</td>
               <td className="dash-mono dash-muted dash-col-author">{p.authorLabel}</td>
               <td className="dash-muted dash-col-created">{formatDateTime(p.createdAt)}</td>
-              <td className="dash-right dash-col-action"><Link href={`/w/${p.workspaceSlug}/_/review/${p.number}`}>Review →</Link></td>
+              <td className="dash-right dash-col-action"><Link href={`${wsBase(p)}/review/${p.number}`}>Review →</Link></td>
             </tr>
           ))}
         </tbody>
@@ -61,7 +64,7 @@ export function RecentFeed({ items }: { items: PendingItem[] }) {
     <ul className="dash-feed">
       {items.map((p) => (
         <li key={p.id}>
-          <Link href={`/w/${p.workspaceSlug}`} className="dash-feed__row">
+          <Link href={wsBase(p)} className="dash-feed__row">
             <StatusPill status={p.status} />
             <span className="dash-feed__msg">{p.message.split("\n")[0]}</span>
             <span className="dash-feed__ws">{p.workspaceName} #{p.number}</span>
@@ -76,13 +79,14 @@ export function RecentFeed({ items }: { items: PendingItem[] }) {
 
 export function WorkspaceCard({ ws, href }: { ws: DashboardWorkspace; href: string }) {
   const canReview = roleAtLeast(ws.role, "reviewer");
+  const base = workspaceUrl((ws as { owner?: string | null }).owner ?? null, ws.slug);
   return (
     <article className="dash-ws-card">
       <div className="dash-ws-card__top">
         <Link href={href} className="dash-ws-card__name">{ws.name}</Link>
         <span className={`dash-pill ${ws.visibility === "public" ? "dash-pill--ok" : ""}`}>{ws.visibility}</span>
       </div>
-      <span className="dash-ws-card__slug">/w/{ws.slug}</span>
+      <span className="dash-ws-card__slug">{base}</span>
       {ws.description && <p className="dash-ws-card__desc">{ws.description}</p>}
       <div className="dash-ws-card__meta">
         <span>{ROLE_LABEL[ws.role]}</span>
@@ -93,8 +97,8 @@ export function WorkspaceCard({ ws, href }: { ws: DashboardWorkspace; href: stri
       <div className="dash-ws-card__foot">
         <span className="dash-muted">Updated {formatDateTime(ws.lastActivity)}</span>
         <div className="dash-ws-card__links">
-          {canReview && ws.pending > 0 && <Link href={`/w/${ws.slug}/_/review`}>Review</Link>}
-          <Link href={`/w/${ws.slug}`}>View workspace →</Link>
+          {canReview && ws.pending > 0 && <Link href={workspaceSystemUrl((ws as { owner?: string | null }).owner ?? null, ws.slug, "review")}>Review</Link>}
+          <Link href={base}>View workspace →</Link>
         </div>
       </div>
     </article>

@@ -20,7 +20,7 @@ import {
 import { ApiError, getRole, roleAtLeast, type ApiAuth } from "@/lib/access";
 import { recordAudit, type Actor } from "@/lib/audit";
 import type { RequestMeta } from "@/lib/request";
-import { parsePagePath, validatePathSegment } from "@/lib/slug";
+import { parsePagePath, validatePathSegment, isSystemSegment } from "@/lib/slug";
 import { sha256 } from "@/lib/crypto";
 import { MAX_CONTENT_CHARS, attachmentRefs, deriveTitle, splitFrontmatter } from "./content";
 
@@ -124,19 +124,25 @@ function staticCheck(ops: OpInput[]) {
   ops.forEach((op, seq) => {
     if (op.op === "upsert" || op.op === "delete" || op.op === "move") {
       if (!parsePagePath(op.path)) throw new ApiError(400, "invalid_path", `Invalid page path '${op.path}'`, { seq, path: op.path });
+      const first = op.path.split("/")[0];
+      if (isSystemSegment(first)) throw new ApiError(400, "invalid_path", `Path '${op.path}' is reserved for workspace pages`, { seq, path: op.path });
       claim(op.path, seq);
     }
     if (op.op === "move") {
       if (!parsePagePath(op.new_path)) throw new ApiError(400, "invalid_path", `Invalid page path '${op.new_path}'`, { seq, path: op.new_path });
+      const first = op.new_path.split("/")[0];
+      if (isSystemSegment(first)) throw new ApiError(400, "invalid_path", `Path '${op.new_path}' is reserved for workspace pages`, { seq, path: op.new_path });
       claim(op.new_path, seq);
     }
     if (op.op.startsWith("group.")) {
       const g = (op as { group: string }).group;
       const err = validatePathSegment(g);
       if (err) throw new ApiError(400, "invalid_group", `Invalid group slug '${g}': ${err}`, { seq, group: g });
+      if (isSystemSegment(g)) throw new ApiError(400, "invalid_group", `Group slug '${g}' is reserved for workspace pages`, { seq, group: g });
       if (op.op === "group.rename" && op.new_group) {
         const e2 = validatePathSegment(op.new_group);
         if (e2) throw new ApiError(400, "invalid_group", `Invalid group slug '${op.new_group}': ${e2}`, { seq, group: op.new_group });
+        if (isSystemSegment(op.new_group)) throw new ApiError(400, "invalid_group", `Group slug '${op.new_group}' is reserved for workspace pages`, { seq, group: op.new_group });
       }
     }
     if (op.op === "upsert") splitFrontmatter(op.content, op.path);

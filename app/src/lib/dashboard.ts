@@ -10,6 +10,7 @@ export type DashboardWorkspace = Workspace & {
   pages: number;
   changesets: number;
   lastActivity: Date | null;
+  owner: string | null;
 };
 
 export type PendingItem = {
@@ -22,6 +23,7 @@ export type PendingItem = {
   authorLabel: string;
   workspaceName: string;
   workspaceSlug: string;
+  workspaceOwner: string | null;
 };
 
 export type DashboardData = {
@@ -70,6 +72,7 @@ async function changesetFeed(workspaceIds: string[], opts: { limit: number; stat
       tokenName: apiTokens.name,
       wsName: workspaces.name,
       wsSlug: workspaces.slug,
+      wsCreatedBy: workspaces.createdBy,
     })
     .from(changesets)
     .innerJoin(workspaces, eq(workspaces.id, changesets.workspaceId))
@@ -88,7 +91,29 @@ async function changesetFeed(workspaceIds: string[], opts: { limit: number; stat
 
 type FeedRow = Awaited<ReturnType<typeof changesetFeed>>[number];
 
-const toItem = (f: FeedRow): PendingItem => ({
+const ownerCache = new Map<string, string | null>();
+
+async function ownerForWorkspace(workspaceId: string, createdBy: string | null): Promise<string | null> {
+  if (ownerCache.has(workspaceId)) return ownerCache.get(workspaceId) ?? null;
+  let owner: string | null = null;
+  if (createdBy) {
+    const [u] = await db.select({ username: users.username }).from(users).where(eq(users.id, createdBy)).limit(1);
+    if (u?.username) owner = u.username;
+  }
+  if (!owner) {
+    const [m] = await db
+      .select({ username: users.username })
+      .from(members)
+      .innerJoin(users, eq(users.id, members.userId))
+      .where(eq(members.workspaceId, workspaceId))
+      .limit(1);
+    if (m?.username) owner = m.username;
+  }
+  ownerCache.set(workspaceId, owner);
+  return owner;
+}
+
+const toItem = async (f: FeedRow & { wsCreatedBy?: string | null }): Promise<PendingItem> => ({
   id: f.id,
   workspaceId: f.workspaceId,
   number: f.number,
@@ -98,6 +123,7 @@ const toItem = (f: FeedRow): PendingItem => ({
   authorLabel: authorLabel(f.email, f.tokenName, f.authorType),
   workspaceName: f.wsName,
   workspaceSlug: f.wsSlug,
+  workspaceOwner: await ownerForWorkspace(f.workspaceId, (f as { wsCreatedBy?: string | null }).wsCreatedBy ?? null),
 });
 
 /** Everything the /[username] dashboard shows, scoped to the workspaces this user belongs to. */
@@ -109,7 +135,9 @@ export async function getDashboard(userId: string): Promise<DashboardData> {
     .where(and(eq(members.userId, userId), isNull(workspaces.deletedAt)))
     .orderBy(asc(workspaces.name));
 
-  const base = rows.map((r) => ({ ...r.ws, role: r.role, pending: 0, pages: 0, changesets: 0, lastActivity: null as Date | null }));
+  const base: DashboardWorkspace[] = await Promise.all(
+    rows.map(async (r) => ({ ...r.ws, role: r.role, pending: 0, pages: 0, changesets: 0, lastActivity: null as Date | null, owner: await ownerForWorkspace(r.ws.id, r.ws.createdBy) })),
+  );
   if (!base.length) return { workspaces: [], totals: { workspaces: 0, pages: 0, pending: 0, changesets: 0 } };
 
   const ids = base.map((w) => w.id);
@@ -207,8 +235,8 @@ export async function getWorkspaceDetail(userId: string, slug: string): Promise<
     changesets: cs?.total ?? 0,
     pendingCount: cs?.pending ?? 0,
     lastActivity: lastChange && lastPage ? (lastChange > lastPage ? lastChange : lastPage) : lastChange ?? lastPage,
-    pending: pending.map(toItem),
-    recent: recent.map(toItem),
+    pending: await Promise.all(pending.map(toItem)),
+    recent: await Promise.all(recent.map(toItem)),
   };
 }
 

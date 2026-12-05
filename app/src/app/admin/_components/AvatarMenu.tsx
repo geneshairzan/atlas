@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-type Props = { initial: string; name: string; email: string; admin: boolean };
+type Props = { initial: string; name: string; email: string; admin: boolean; username?: string | null };
 
 /** Top-right account menu: initial in a circle, opens settings / admin / sign out. */
-export function AvatarMenu({ initial, name, email, admin }: Props) {
+export function AvatarMenu({ initial, name, email, admin, username }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -34,7 +34,7 @@ export function AvatarMenu({ initial, name, email, admin }: Props) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Account menu"
-        title={email}
+        title={username ? `@${username} · ${email}` : email}
         onClick={() => setOpen((v) => !v)}
       >
         <span aria-hidden="true">{initial}</span>
@@ -43,6 +43,7 @@ export function AvatarMenu({ initial, name, email, admin }: Props) {
         <div className="dn-avatar__menu" role="menu">
           <div className="dn-avatar__who">
             <strong>{name}</strong>
+            {username && <span>@{username}</span>}
             <span>{email}</span>
           </div>
           <Link href="/account" role="menuitem" onClick={() => setOpen(false)}>Account &amp; keys</Link>

@@ -60,13 +60,13 @@ export function MetaStrip({ frontmatter }: { frontmatter: Record<string, unknown
   );
 }
 
-export function Backlinks({ ws, links }: { ws: string; links: { path: string; title: string }[] }) {
+export function Backlinks({ ws, links, urlBase }: { ws: string; links: { path: string; title: string }[]; urlBase?: string }) {
   if (!links.length) return null;
   return (
     <section className="dn-backlinks" aria-label="Linked from">
       <h2 className="dn-backlinks__title">Linked from</h2>
       <ul>
-        {links.map((l) => <li key={l.path}><a href={pagePathToUrl(ws, l.path)}>{l.title}</a></li>)}
+        {links.map((l) => <li key={l.path}><a href={pagePathToUrl(ws, l.path, "", urlBase)}>{l.title}</a></li>)}
       </ul>
     </section>
   );

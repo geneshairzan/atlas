@@ -13,6 +13,8 @@ import { getSessionUser } from "@/lib/auth";
 import { sha256 } from "@/lib/crypto";
 import { canSeeGroup, canSeePath, hasGroupScope } from "@/app/api/v1/_lib/http";
 import { getWorkspaceTree } from "@/lib/tree";
+import { getBuildInfo } from "@/lib/changelog";
+import { BUILD_ID } from "@/lib/build";
 
 type ToolDef = {
   name: string;
@@ -21,6 +23,7 @@ type ToolDef = {
 };
 
 const TOOLS: ToolDef[] = [
+  { name: "get_build_info", description: "Get server build id and changelog. Check this first; if build_id differs from cached, read /api/changelog.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
   { name: "list_workspaces", description: "List workspaces reachable by the caller.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
   { name: "get_workspace", description: "Get workspace info.", inputSchema: { type: "object", properties: { slug: { type: "string" } }, required: ["slug"], additionalProperties: false } },
   { name: "get_tree", description: "Get the workspace page tree.", inputSchema: { type: "object", properties: { slug: { type: "string" } }, required: ["slug"], additionalProperties: false } },
@@ -30,6 +33,12 @@ const TOOLS: ToolDef[] = [
 ];
 
 async function listWorkspaces(req: Request) {
+  const { getWorkspaceOwnerUsername, workspacePath } = await import("@/lib/workspace-owner");
+  const enrich = async (rows: { id: string; createdBy: string | null; name: string; slug: string; description: string; visibility: string; requireReview: boolean; role: Role | null }[]) =>
+    Promise.all(rows.map(async (row) => {
+      const owner = await getWorkspaceOwnerUsername({ id: row.id, createdBy: row.createdBy } as never);
+      return { name: row.name, slug: row.slug, owner, description: row.description, visibility: row.visibility, require_review: row.requireReview, role: row.role, build_id: BUILD_ID, api_url: `/api/v1/w/${row.slug}`, web_url: workspacePath(owner, row.slug) };
+    }));
   const authz = req.headers.get("authorization");
   if (authz?.startsWith("Bearer ")) {
     const raw = authz.slice(7).trim();
@@ -37,24 +46,27 @@ async function listWorkspaces(req: Request) {
     if (!token || token.revokedAt) throw new ApiError(401, "unauthorized", "Invalid key");
     if (!token.scopes.includes("read")) throw new ApiError(403, "forbidden", "Key lacks 'read' scope");
     if (token.workspaceId) {
-      const [row] = await db.select({ name: workspaces.name, slug: workspaces.slug, description: workspaces.description, visibility: workspaces.visibility, requireReview: workspaces.requireReview }).from(workspaces).where(and(eq(workspaces.id, token.workspaceId), isNull(workspaces.deletedAt))).limit(1);
+      const [row] = await db.select({ id: workspaces.id, createdBy: workspaces.createdBy, name: workspaces.name, slug: workspaces.slug, description: workspaces.description, visibility: workspaces.visibility, requireReview: workspaces.requireReview }).from(workspaces).where(and(eq(workspaces.id, token.workspaceId), isNull(workspaces.deletedAt))).limit(1);
       if (!row) throw new ApiError(404, "not_found", "Workspace not found");
       await db.update(apiTokens).set({ lastUsedAt: new Date() }).where(eq(apiTokens.id, token.id));
-      return [{ name: row.name, slug: row.slug, description: row.description, visibility: row.visibility, require_review: row.requireReview, role: null, api_url: `/api/v1/w/${row.slug}`, web_url: `/w/${row.slug}` }];
+      return enrich([{ ...row, role: null }]);
     }
     if (!token.userId) throw new ApiError(401, "unauthorized", "Invalid key");
-    const rows = await db.select({ name: workspaces.name, slug: workspaces.slug, description: workspaces.description, visibility: workspaces.visibility, requireReview: workspaces.requireReview, role: members.role }).from(members).innerJoin(workspaces, eq(workspaces.id, members.workspaceId)).where(and(eq(members.userId, token.userId), isNull(workspaces.deletedAt))).orderBy(asc(workspaces.name));
+    const rows = await db.select({ id: workspaces.id, createdBy: workspaces.createdBy, name: workspaces.name, slug: workspaces.slug, description: workspaces.description, visibility: workspaces.visibility, requireReview: workspaces.requireReview, role: members.role }).from(members).innerJoin(workspaces, eq(workspaces.id, members.workspaceId)).where(and(eq(members.userId, token.userId), isNull(workspaces.deletedAt))).orderBy(asc(workspaces.name));
     await db.update(apiTokens).set({ lastUsedAt: new Date() }).where(eq(apiTokens.id, token.id));
-    return rows.map((w) => ({ name: w.name, slug: w.slug, description: w.description, visibility: w.visibility, require_review: w.requireReview, role: w.role, api_url: `/api/v1/w/${w.slug}`, web_url: `/w/${w.slug}` }));
+    return enrich(rows);
   }
   const user = await getSessionUser();
   if (!user) throw new ApiError(401, "unauthorized", "Authentication required");
-  const rows = await db.select({ name: workspaces.name, slug: workspaces.slug, description: workspaces.description, visibility: workspaces.visibility, requireReview: workspaces.requireReview, role: members.role }).from(members).innerJoin(workspaces, eq(workspaces.id, members.workspaceId)).where(and(eq(members.userId, user.id), isNull(workspaces.deletedAt))).orderBy(asc(workspaces.name));
-  return rows.map((w) => ({ name: w.name, slug: w.slug, description: w.description, visibility: w.visibility, require_review: w.requireReview, role: w.role, api_url: `/api/v1/w/${w.slug}`, web_url: `/w/${w.slug}` }));
+  const rows = await db.select({ id: workspaces.id, createdBy: workspaces.createdBy, name: workspaces.name, slug: workspaces.slug, description: workspaces.description, visibility: workspaces.visibility, requireReview: workspaces.requireReview, role: members.role }).from(members).innerJoin(workspaces, eq(workspaces.id, members.workspaceId)).where(and(eq(members.userId, user.id), isNull(workspaces.deletedAt))).orderBy(asc(workspaces.name));
+  return enrich(rows);
 }
 
 async function callTool(req: Request, name: string, args: Record<string, unknown>) {
   switch (name) {
+    case "get_build_info": {
+      return getBuildInfo();
+    }
     case "list_workspaces": {
       return { workspaces: await listWorkspaces(req) };
     }
@@ -64,15 +76,20 @@ async function callTool(req: Request, name: string, args: Record<string, unknown
       const ws = auth.workspace;
       const rootVisible = canSeeGroup(auth, null);
       const { getLivePage } = await import("@/lib/pages");
+      const { getWorkspaceOwnerUsername, workspacePath } = await import("@/lib/workspace-owner");
       const [schema, index] = rootVisible ? await Promise.all([getLivePage(ws.id, "schema"), getLivePage(ws.id, "index")]) : [null, null];
+      const owner = await getWorkspaceOwnerUsername(ws);
       return {
         name: ws.name,
         slug: ws.slug,
+        owner,
         description: ws.description,
         visibility: ws.visibility,
         require_review: ws.requireReview,
         schema_revision: schema?.revision.id ?? null,
         index_revision: index?.revision.id ?? null,
+        build_id: BUILD_ID,
+        web_url: workspacePath(owner, ws.slug),
       };
     }
     case "get_tree": {
@@ -115,7 +132,9 @@ async function callTool(req: Request, name: string, args: Record<string, unknown
       // requireIdentified
       if (auth.kind === "anonymous") throw new ApiError(401, "unauthorized", "Authentication required");
       const result = await submitChangeset(auth.workspace, auth.actor, { message: String(args.message), ops: args.ops as never, idempotencyKey: args.idempotency_key ? String(args.idempotency_key) : undefined }, requestMetaFrom(req), auth);
-      return { changeset_number: result.changeset.number, status: result.changeset.status, revisions: result.revisions, review_url: result.changeset.status === "pending" ? `/w/${auth.workspace.slug}/_/review/${result.changeset.number}` : null };
+      const { getWorkspaceOwnerUsername, workspacePath } = await import("@/lib/workspace-owner");
+      const owner = await getWorkspaceOwnerUsername(auth.workspace);
+      return { changeset_number: result.changeset.number, status: result.changeset.status, build_id: BUILD_ID, revisions: result.revisions, review_url: result.changeset.status === "pending" ? `${workspacePath(owner, auth.workspace.slug)}/review/${result.changeset.number}` : null };
     }
     default:
       throw new ApiError(400, "invalid_tool", `Unknown tool: ${name}`);
@@ -128,7 +147,7 @@ function jsonRpcError(id: unknown, code: number, message: string) {
 
 export async function handleMcp(req: Request): Promise<Response> {
   if (req.method === "GET") {
-    return Response.json({ name: "atlas-mcp", version: "1.0.0" }, { status: 200, headers: { "Cache-Control": "no-store" } });
+    return Response.json({ name: "atlas-mcp", version: BUILD_ID, build_id: BUILD_ID }, { status: 200, headers: { "Cache-Control": "no-store" } });
   }
   if (req.method === "DELETE") {
     return new Response(null, { status: 204 });
@@ -154,7 +173,7 @@ export async function handleMcp(req: Request): Promise<Response> {
       const result = {
         protocolVersion: "2024-11-05",
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: "atlas", version: "1.0.0" },
+        serverInfo: { name: "atlas", version: BUILD_ID },
       };
       if (isNotification) return null;
       return { jsonrpc: "2.0", id, result };

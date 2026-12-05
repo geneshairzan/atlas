@@ -43,7 +43,7 @@ Admins add members by email.
 
 ## Groups
 
-A group is a folder of pages with its own URL: `/w/<workspace>/<group>/<page>`.
+A group is a folder of pages with its own URL: `/<owner>/<workspace>/<group>/<page>`.
 
 - Pages without a group sit at the root.
 - A page named `index` inside a group is that group's landing page.

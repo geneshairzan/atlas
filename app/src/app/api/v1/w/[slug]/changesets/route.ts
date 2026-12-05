@@ -59,13 +59,15 @@ export const POST = handle(async (req: Request, { params }: SlugParams) => {
     auth,
   );
   const labels = await authorLabels([result.changeset]);
+  const { getWorkspaceOwnerUsername, workspacePath } = await import("@/lib/workspace-owner");
+  const owner = await getWorkspaceOwnerUsername(auth.workspace);
   return json(
     {
       changeset: changesetJson(result.changeset, labels.get(result.changeset.id)),
       status: result.changeset.status === "applied" ? "published" : result.changeset.status === "pending" ? "pending_review" : result.changeset.status,
       revisions: result.revisions,
       replayed: !!result.replayed,
-      review_url: result.changeset.status === "pending" ? `/w/${auth.workspace.slug}/_/review/${result.changeset.number}` : null,
+      review_url: result.changeset.status === "pending" ? `${workspacePath(owner, auth.workspace.slug)}/review/${result.changeset.number}` : null,
     },
     result.replayed ? 200 : 201,
   );

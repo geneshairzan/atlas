@@ -10,6 +10,16 @@ export function pagePathToUrl(ws: string, path: string, hash = "", base = "/w"):
   return `${base}/${ws}/${path}${frag}`;
 }
 
+/** GitHub-style workspace URLs: /{owner}/{slug}. Falls back to legacy /w/{slug} when owner is unknown. */
+export const workspaceUrl = (owner: string | null | undefined, slug: string) =>
+  owner ? `/${owner}/${slug}` : `/w/${slug}`;
+
+export const workspacePageUrl = (owner: string | null | undefined, slug: string, path: string, hash = "") =>
+  pagePathToUrl(slug, path, hash, owner ? `/${owner}` : "/w");
+
+export const workspaceSystemUrl = (owner: string | null | undefined, slug: string, rest = "") =>
+  `${workspaceUrl(owner, slug)}${rest ? `/${rest}` : ""}`;
+
 /** Directory of a page path: "" for root pages, "group" for group pages. */
 export const pageDir = (path: string) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
 

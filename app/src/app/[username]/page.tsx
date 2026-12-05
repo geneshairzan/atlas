@@ -5,6 +5,7 @@ import { getSessionUser } from "@/lib/auth";
 import { getUserByUsername } from "@/lib/usernames";
 import { getDashboard } from "@/lib/dashboard";
 import { findWorkspaceBySlug } from "@/lib/access";
+import { getWorkspaceOwnerUsername } from "@/lib/workspace-owner";
 import { TopBar } from "@/app/admin/_components/TopBar";
 import { Stat, WorkspaceCard } from "./_components/DashboardUI";
 import "@/styles/dashboard.css";
@@ -25,11 +26,21 @@ export default async function UserDashboardPage({ params }: { params: Promise<Pa
   if (!me) redirect(`/login?next=${encodeURIComponent(`/${username}`)}`);
 
   const profile = await getUserByUsername(username);
-  // Old workspace links lived at /<slug>; keep them working by sending them to /w/<slug>.
+  // Old workspace links lived at /<slug>; keep them working by sending them to the canonical /{owner}/{slug}.
   if (!profile) {
     const legacy = await findWorkspaceBySlug(username);
-    if (legacy.workspace) redirect(`/w/${legacy.workspace.slug}`);
-    if (legacy.redirectTo) redirect(`/w/${legacy.redirectTo}`);
+    if (legacy.workspace) {
+      const owner = await getWorkspaceOwnerUsername(legacy.workspace);
+      redirect(owner ? `/${owner}/${legacy.workspace.slug}` : `/w/${legacy.workspace.slug}`);
+    }
+    if (legacy.redirectTo) {
+      const r = await findWorkspaceBySlug(legacy.redirectTo);
+      if (r.workspace) {
+        const owner = await getWorkspaceOwnerUsername(r.workspace);
+        redirect(owner ? `/${owner}/${r.workspace.slug}` : `/w/${r.workspace.slug}`);
+      }
+      redirect(`/w/${legacy.redirectTo}`);
+    }
     notFound();
   }
   // A dashboard is private: its owner, or a platform admin, may open it.
@@ -63,7 +74,7 @@ export default async function UserDashboardPage({ params }: { params: Promise<Pa
         {data.workspaces.length ? (
           <div className="dash-ws-grid">
             {data.workspaces.map((w) => (
-              <WorkspaceCard key={w.id} ws={w} href={`/${profile.username}/${w.slug}`} />
+              <WorkspaceCard key={w.id} ws={w} href={w.owner ? `/${w.owner}/${w.slug}` : `/w/${w.slug}`} />
             ))}
           </div>
         ) : (

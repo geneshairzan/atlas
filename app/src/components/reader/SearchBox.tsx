@@ -4,11 +4,14 @@ import { useRouter } from "next/navigation";
 
 type Hit = { path: string; title: string; snippet: string };
 
-const urlFor = (ws: string, path: string) =>
-  path === "index" ? `/w/${ws}` : path.endsWith("/index") ? `/w/${ws}/${path.slice(0, -6)}` : `/w/${ws}/${path}`;
+const urlFor = (ws: string, path: string, base?: string) => {
+  const b = base ?? `/w/${ws}`;
+  return path === "index" ? b : path.endsWith("/index") ? `${b}/${path.slice(0, -6)}` : `${b}/${path}`;
+};
 
 /** Header search with suggestions (search.suggest + search.highlight). Enter opens the full results page. */
-export function SearchBox({ workspace }: { workspace: string }) {
+export function SearchBox({ workspace, base }: { workspace: string; base?: string }) {
+  const basePath = base ?? `/w/${workspace}`;
   const router = useRouter();
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
@@ -53,11 +56,11 @@ export function SearchBox({ workspace }: { workspace: string }) {
     <div className="dn-search" ref={boxRef}>
       <form
         role="search"
-        action={`/w/${workspace}/_/search`}
+        action={`${basePath}/search`}
         onSubmit={(e) => {
           e.preventDefault();
-          if (active >= 0 && hits[active]) router.push(urlFor(workspace, hits[active].path));
-          else if (q.trim()) router.push(`/w/${workspace}/_/search?q=${encodeURIComponent(q.trim())}`);
+          if (active >= 0 && hits[active]) router.push(urlFor(workspace, hits[active].path, basePath));
+          else if (q.trim()) router.push(`${basePath}/search?q=${encodeURIComponent(q.trim())}`);
           setOpen(false);
         }}
       >
@@ -93,7 +96,7 @@ export function SearchBox({ workspace }: { workspace: string }) {
               {hits.map((h, i) => (
                 <a
                   key={h.path}
-                  href={urlFor(workspace, h.path)}
+                  href={urlFor(workspace, h.path, basePath)}
                   role="option"
                   aria-selected={i === active}
                   className={`dn-search__hit${i === active ? " is-active" : ""}`}

@@ -1,7 +1,7 @@
 import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
-import { invites, users, workspaces } from "@/db/schema";
+import { invites, members, users, workspaces } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { PERM_PLATFORM_ADMIN, PERM_WORKSPACE_CREATE, sentraAdminConfigured, sentraConfig } from "@/lib/sentra";
 import { listDeletedWorkspaces } from "@/lib/workspace-lifecycle";
@@ -19,14 +19,26 @@ export default async function AdminPage() {
   if (!me.isPlatformAdmin) notFound();
   const now = new Date();
   const cfg = sentraConfig();
-  const [inviteRows, userRows, deleted] = await Promise.all([
-    db.select({ invite: invites, wsName: workspaces.name, wsSlug: workspaces.slug })
+  const [inviteRowsRaw, userRows, deleted] = await Promise.all([
+    db.select({ invite: invites, wsId: workspaces.id, wsCreatedBy: workspaces.createdBy, wsName: workspaces.name, wsSlug: workspaces.slug })
       .from(invites).innerJoin(workspaces, eq(workspaces.id, invites.workspaceId))
       .where(and(isNull(invites.usedAt), gt(invites.expiresAt, now)))
       .orderBy(desc(invites.createdAt)).limit(200),
     db.select().from(users).orderBy(desc(users.lastLoginAt)),
     listDeletedWorkspaces(),
   ]);
+  const inviteRows = await Promise.all(inviteRowsRaw.map(async (r) => {
+    let owner: string | null = null;
+    if (r.wsCreatedBy) {
+      const [u] = await db.select({ username: users.username }).from(users).where(eq(users.id, r.wsCreatedBy)).limit(1);
+      if (u?.username) owner = u.username;
+    }
+    if (!owner) {
+      const [m] = await db.select({ username: users.username }).from(members).innerJoin(users, eq(users.id, members.userId)).where(eq(members.workspaceId, r.wsId)).limit(1);
+      if (m?.username) owner = m.username;
+    }
+    return { ...r, wsOwner: owner };
+  }));
 
   return (
     <>
@@ -80,10 +92,10 @@ export default async function AdminPage() {
           <table className="dn-table">
             <thead><tr><th>Email</th><th>Workspace</th><th>Role</th><th>Expires</th><th /></tr></thead>
             <tbody>
-              {inviteRows.map(({ invite, wsName, wsSlug }) => (
+              {inviteRows.map(({ invite, wsName, wsSlug, wsOwner }) => (
                 <tr key={invite.id}>
                   <td>{invite.email}</td>
-                  <td><a href={`/w/${wsSlug}`}>{wsName}</a></td>
+                  <td><a href={wsOwner ? `/${wsOwner}/${wsSlug}` : `/w/${wsSlug}`}>{wsName}</a></td>
                   <td>{invite.role}</td>
                   <td>{fmt(invite.expiresAt)}</td>
                   <td className="dn-row-actions">

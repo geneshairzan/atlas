@@ -1,6 +1,6 @@
 import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { apiTokens, members, sessions, workspaces } from "@/db/schema";
+import { apiTokens, members, sessions, users, workspaces } from "@/db/schema";
 import { currentSessionId, requireUser } from "@/lib/auth";
 import { sentraConfig } from "@/lib/sentra";
 import { ActionForm } from "../admin/_components/ActionForm";
@@ -15,15 +15,28 @@ const fmt = (d: Date | null) => (d ? d.toISOString().slice(0, 16).replace("T", "
 export default async function AccountPage() {
   const user = await requireUser("/account");
   const current = await currentSessionId();
-  const [rows, ws, keys] = await Promise.all([
+  const [rows, wsRows, keys] = await Promise.all([
     db.select().from(sessions).where(and(eq(sessions.userId, user.id), gt(sessions.expiresAt, new Date()))).orderBy(desc(sessions.createdAt)),
-    db.select({ name: workspaces.name, slug: workspaces.slug, role: members.role })
+    db.select({ id: workspaces.id, createdBy: workspaces.createdBy, name: workspaces.name, slug: workspaces.slug, role: members.role })
       .from(members).innerJoin(workspaces, eq(workspaces.id, members.workspaceId))
       .where(eq(members.userId, user.id)).orderBy(workspaces.name),
     db.select().from(apiTokens)
       .where(and(eq(apiTokens.userId, user.id), isNull(apiTokens.workspaceId)))
       .orderBy(desc(apiTokens.createdAt)),
   ]);
+  // Canonical owner for each workspace (creator username, else first member).
+  const ws = await Promise.all(wsRows.map(async (w) => {
+    let owner: string | null = null;
+    if (w.createdBy) {
+      const [u] = await db.select({ username: users.username }).from(users).where(eq(users.id, w.createdBy)).limit(1);
+      if (u?.username) owner = u.username;
+    }
+    if (!owner) {
+      const [m] = await db.select({ username: users.username }).from(members).innerJoin(users, eq(users.id, members.userId)).where(eq(members.workspaceId, w.id)).limit(1);
+      if (m?.username) owner = m.username;
+    }
+    return { ...w, owner };
+  }));
   const sentra = sentraConfig().url;
   return (
     <>
@@ -50,7 +63,7 @@ export default async function AccountPage() {
           <table className="dn-table">
             <thead><tr><th>Workspace</th><th>Role</th></tr></thead>
             <tbody>
-              {ws.map((w) => <tr key={w.slug}><td><a href={`/w/${w.slug}`}>{w.name}</a></td><td>{w.role}</td></tr>)}
+              {ws.map((w) => <tr key={w.slug}><td><a href={w.owner ? `/${w.owner}/${w.slug}` : `/w/${w.slug}`}>{w.name}</a></td><td>{w.role}</td></tr>)}
               {!ws.length && <tr><td colSpan={2} className="dn-muted">Not a member of any workspace.</td></tr>}
             </tbody>
           </table>

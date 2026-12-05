@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, isNull } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/db";
-import { apiTokens, members, slugHistory, workspaces, type ApiToken, type Role, type User, type Workspace } from "@/db/schema";
+import { apiTokens, members, slugHistory, users, workspaces, type ApiToken, type Role, type User, type Workspace } from "@/db/schema";
 import { getSessionUser } from "./auth";
 import { sha256 } from "./crypto";
 import type { Actor } from "./audit";
@@ -39,7 +39,7 @@ export async function getRole(workspaceId: string, userId: string): Promise<Role
 }
 
 /**
- * For server components / actions under /[workspace].
+ * For server components / actions under /{owner}/{slug} (legacy /w/{slug} redirects there).
  * - unknown slug: 404 (or redirect if it is an old slug; `restPath` is appended)
  * - private + no access: 404 for signed-in non-members, login redirect for anonymous (no leak of existence)
  * - minRole: requires membership of at least that role
@@ -53,7 +53,17 @@ export async function requireWorkspaceAccess(slug: string, opts: { minRole?: Rol
   const user = await getSessionUser();
   const role = user ? await getRole(workspace.id, user.id) : null;
   const canRead = workspace.visibility === "public" || role !== null;
-  const here = `/w/${slug}${opts.restPath ? `/${opts.restPath}` : ""}`;
+  // Canonical login target: /{owner}/{slug}/... (falls back to legacy /w/... when owner is unknown).
+  let owner: string | null = null;
+  if (workspace.createdBy) {
+    const [u] = await db.select({ username: users.username }).from(users).where(eq(users.id, workspace.createdBy)).limit(1);
+    if (u?.username) owner = u.username;
+  }
+  if (!owner) {
+    const [m] = await db.select({ username: users.username }).from(members).innerJoin(users, eq(users.id, members.userId)).where(eq(members.workspaceId, workspace.id)).limit(1);
+    if (m?.username) owner = m.username;
+  }
+  const here = owner ? `/${owner}/${slug}${opts.restPath ? `/${opts.restPath}` : ""}` : `/w/${slug}${opts.restPath ? `/${opts.restPath}` : ""}`;
   if (!canRead) {
     if (!user) redirect(`/login?next=${encodeURIComponent(here)}`);
     notFound();

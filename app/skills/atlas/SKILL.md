@@ -31,11 +31,12 @@ ATLAS hosts one LLM-maintained wiki per workspace. All writes go through the API
 
 ## Start of every session
 
-1. `$ATLAS info` → review on or off, `schema_revision`, `index_revision`.
-2. `$ATLAS get schema --raw` → workspace conventions. Missing: tell the user; offer to install the default (`src/lib/templates/schema-page.md` in the ATLAS repo) as its own changeset.
-3. `$ATLAS get index --raw` → catalog of pages.
-4. `$ATLAS log-tail -n 5` → recent activity.
-5. State in one line what the workspace holds and whether review is on.
+1. `$ATLAS info` → review on or off, `schema_revision`, `index_revision`, `owner`, `web_url`, `build_id`.
+2. Compare `build_id` to your cached id (`.atlas-build-id` in the working dir or skill state). If different or missing: `$ATLAS build` or `GET $ATLAS_URL/api/changelog`, read new entries, adapt, then cache the new id.
+3. `$ATLAS get schema --raw` → workspace conventions. Missing: tell the user; offer to install the default (`src/lib/templates/schema-page.md` in the ATLAS repo) as its own changeset.
+4. `$ATLAS get index --raw` → catalog of pages.
+5. `$ATLAS log-tail -n 5` → recent activity.
+6. State in one line what the workspace holds and whether review is on.
 
 ## Ingest (a source file)
 
@@ -51,13 +52,13 @@ ATLAS does **not** read or extract file content. You read the file yourself.
    - `log`: append `## [YYYY-MM-DD] ingest | <Title>` with `source`, `created`, `updated` lines.
    - Typical ingest touches 5 to 15 pages.
 5. **Build and submit**: `$ATLAS new-changeset $STAGE -m "ingest: <Title>" --submit`. New group needed: add `--group <slug>="<Name>"` (created before the pages). Other ops (move, group rename): build without `--submit`, edit the JSON, then `$ATLAS submit <file>`.
-6. **Report**: applied (list pages with links `$ATLAS_URL/w/<workspace>/<path>`) or pending (review link, stop).
+6. **Report**: applied (list pages with links `{web_url}/{path}` from `atlas info`) or pending (review link, stop).
 
 ## Query
 
 1. Read `index` first; pick candidate pages. `$ATLAS search` when the index is not enough.
 2. Read the pages; follow wikilinks one hop where useful.
-3. Answer with citations as links to pages (`$ATLAS_URL/w/<workspace>/<path>`). Say what the wiki does not cover.
+3. Answer with citations as links to pages (`{web_url}/{path}`). Say what the wiki does not cover.
 4. Offer to file the answer back as a page when it is a synthesis worth keeping (comparison, analysis). If yes: one changeset with the page, `index` line and `log` entry `## [YYYY-MM-DD] query | <Title>`.
 
 ## Lint

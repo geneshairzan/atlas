@@ -14,6 +14,20 @@ All content enters ATLAS through the API. The full endpoint list, with request a
 https://<your-atlas-host>/api/v1/w/<workspace-slug>
 ```
 
+Workspace pages live at GitHub-style URLs:
+
+```text
+https://<your-atlas-host>/<owner>/<workspace-slug>/<path>
+```
+
+`/w/<slug>` redirects to the canonical workspace URL. API responses include `owner`, `web_url`, and `build_id`.
+
+## Contract versioning
+
+Every API and MCP response that describes a workspace carries `build_id` (see `src/lib/build.ts`).
+Agents cache it and check `GET /api/changelog` (or the `/changelog` page) when it changes.
+MCP also exposes a `get_build_info` tool. See [[changelog/index]].
+
 ## Authentication
 
 | Caller | Send | Can |
@@ -56,7 +70,7 @@ ATLAS also exposes a Model Context Protocol (MCP) server for harnesses that supp
 - Endpoint: `/mcp` (also `/api/mcp` and `/api/v1/mcp`)
 - Transport: streamable HTTP (JSON-RPC over POST)
 - Auth: `Authorization: Bearer at_…` or HTTP Basic auth with `client_id:client_secret` from an MCP OAuth client created on the Account page.
-- Tools: `list_workspaces`, `get_workspace`, `get_tree`, `get_page`, `search_pages`, `submit_changeset`
+- Tools: `get_build_info`, `list_workspaces`, `get_workspace`, `get_tree`, `get_page`, `search_pages`, `submit_changeset`
 
 Create and rotate MCP OAuth clients on the Account page. The client secret is shown only once.
 

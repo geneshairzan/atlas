@@ -19,9 +19,11 @@ Each workspace reads like a documentation site.
 
 | URL | Shows |
 |---|---|
-| `/w/<workspace>` | Home page (`index`) |
-| `/w/<workspace>/<page>` | A root page |
-| `/w/<workspace>/<group>` | A group landing page |
-| `/w/<workspace>/<group>/<page>` | A page in a group |
+| `/<owner>/<workspace>` | Home page (`index`) |
+| `/<owner>/<workspace>/<page>` | A root page |
+| `/<owner>/<workspace>/<group>` | A group landing page |
+| `/<owner>/<workspace>/<group>/<page>` | A page in a group |
+
+System pages live directly under the workspace: `/<owner>/<workspace>/review`, `/settings`, `/members`, `/tokens`, `/groups`, `/audit`, `/search`, `/history/<path>`, `/overview`. Group and page slugs named `settings`, `members`, `tokens`, `groups`, `review`, `audit`, `search`, `history` or `overview` are reserved.
 
 For the Markdown that pages support, see [[agents/page-conventions]].

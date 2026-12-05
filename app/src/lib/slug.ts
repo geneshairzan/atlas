@@ -34,6 +34,13 @@ export function validatePathSegment(seg: string): string | null {
   return null;
 }
 
+/** First URL segment after /{owner}/{slug} reserved for system pages (no _/ prefix). */
+export const SYSTEM_SEGMENTS = new Set([
+  "settings", "members", "tokens", "groups", "review", "audit", "search", "history", "overview",
+]);
+
+export const isSystemSegment = (seg: string) => SYSTEM_SEGMENTS.has(seg.toLowerCase());
+
 /** Page path: "page" or "group/page". Returns null if invalid. */
 export function parsePagePath(path: string): { group: string | null; slug: string } | null {
   const parts = path.split("/");

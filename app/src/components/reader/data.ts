@@ -19,13 +19,13 @@ export const getTree = cache((workspaceId: string) => getWorkspaceTree(workspace
 export type NavEntry = { path: string; url: string; title: string };
 
 /** Flat reading order (navigation.footer): home, root pages, then per group: landing, pages. */
-export function navOrder(ws: string, tree: WorkspaceTree): NavEntry[] {
+export function navOrder(ws: string, tree: WorkspaceTree, base = "/w"): NavEntry[] {
   const out: NavEntry[] = [];
-  out.push({ path: "index", url: pagePathToUrl(ws, "index"), title: tree.root.index?.title ?? "Home" });
-  for (const p of tree.root.pages) out.push({ path: p.path, url: pagePathToUrl(ws, p.path), title: p.title });
+  out.push({ path: "index", url: pagePathToUrl(ws, "index", "", base), title: tree.root.index?.title ?? "Home" });
+  for (const p of tree.root.pages) out.push({ path: p.path, url: pagePathToUrl(ws, p.path, "", base), title: p.title });
   for (const g of tree.groups) {
-    out.push({ path: `${g.slug}/index`, url: pagePathToUrl(ws, `${g.slug}/index`), title: g.index?.title ?? g.name });
-    for (const p of g.pages) out.push({ path: p.path, url: pagePathToUrl(ws, p.path), title: p.title });
+    out.push({ path: `${g.slug}/index`, url: pagePathToUrl(ws, `${g.slug}/index`, "", base), title: g.index?.title ?? g.name });
+    for (const p of g.pages) out.push({ path: p.path, url: pagePathToUrl(ws, p.path, "", base), title: p.title });
   }
   return out;
 }
@@ -57,18 +57,18 @@ export type ReaderRoute =
  *  [g, "index"]  redirect to /ws/g
  *  [g, p]        page g/p
  */
-export function resolveRoute(ws: string, tree: WorkspaceTree, segments: string[]): ReaderRoute {
+export function resolveRoute(ws: string, tree: WorkspaceTree, segments: string[], base = "/w"): ReaderRoute {
   const segs = segments.map((s) => { try { return decodeURIComponent(s); } catch { return s; } });
   if (segs.some((s) => validatePathSegment(s))) return { kind: "notfound" };
   if (segs.length === 0) return tree.root.index ? { kind: "page", path: "index" } : { kind: "home" };
   if (segs.length === 1) {
-    if (segs[0] === "index") return { kind: "redirect", to: `/w/${ws}` };
+    if (segs[0] === "index") return { kind: "redirect", to: `${base}/${ws}` };
     const g = tree.groups.find((x) => x.slug === segs[0]);
     if (g) return g.index ? { kind: "page", path: `${g.slug}/index` } : { kind: "group", groupSlug: g.slug };
     return { kind: "page", path: segs[0] };
   }
   if (segs.length === 2) {
-    if (segs[1] === "index") return { kind: "redirect", to: `/w/${ws}/${segs[0]}` };
+    if (segs[1] === "index") return { kind: "redirect", to: `${base}/${ws}/${segs[0]}` };
     return { kind: "page", path: `${segs[0]}/${segs[1]}` };
   }
   return { kind: "notfound" };

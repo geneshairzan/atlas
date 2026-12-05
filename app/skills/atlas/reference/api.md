@@ -2,12 +2,14 @@
 
 Base: `$ATLAS_URL/api/v1/w/{workspace}`. Auth: `Authorization: Bearer at_…`. JSON in and out.
 Discover: `GET $ATLAS_URL/api/v1/workspaces` lists every workspace a user-level key can reach.
+Contract: every workspace response includes `owner`, `web_url` (`/{owner}/{slug}`), and `build_id`.
+Check `GET $ATLAS_URL/api/changelog` (or `build_id` in `info`) before writing: if `build_id` differs from your cached id, read the changelog and adapt.
 
 ## Endpoints
 
 | Method | Path | Scope | `atlas` | Returns |
 |---|---|---|---|---|
-| GET | `` | read | `info` | `name, slug, visibility, require_review, schema_revision, index_revision` |
+| GET | `` | read | `info` | `name, slug, owner, web_url, build_id, visibility, require_review, schema_revision, index_revision` |
 | GET | `/tree` | read | `tree` | Groups and pages: `path, title, revision_id` |
 | GET | `/pages/{path}` | read | `get <path>` | `path, title, revision_id, number, content, updated_at`. `?revision=<id>` for an old one |
 | GET | `/pages/{path}/history` | read | `history <path>` | Revisions, newest first |
@@ -51,8 +53,8 @@ Discover: `GET $ATLAS_URL/api/v1/workspaces` lists every workspace a user-level 
 
 | Result | Meaning | Do |
 |---|---|---|
-| `changeset.status = "applied"` | Live now | Report page links |
-| `changeset.status = "pending"` | Waiting for review | Report `$ATLAS_URL/w/{workspace}/_/review/{number}`; stop |
+| `changeset.status = "applied"` | Live now | Report page links (`web_url` + `/path`) |
+| `changeset.status = "pending"` | Waiting for review | Report `{web_url}/review/{number}`; stop |
 | `changes_requested` | Reviewer left a note | `atlas status <n>`; show note to user |
 | `rejected` | Discarded | `atlas status <n>`; show reason |
 | 400 `invalid` | Bad path, frontmatter or body | Fix and resubmit |

@@ -33,6 +33,11 @@ const POINTS: { icon: IconName; title: string; text: string }[] = [
 export default async function Home() {
   const user = await getSessionUser();
   const publicWorkspaces = await listPublicWorkspaces();
+  const { getWorkspaceOwnerUsername, workspacePath } = await import("@/lib/workspace-owner");
+  const publicLinks = await Promise.all(publicWorkspaces.slice(0, 8).map(async (ws) => ({
+    ws,
+    href: workspacePath(await getWorkspaceOwnerUsername(ws), ws.slug),
+  })));
   const primary = user
     ? { href: user.username ? `/${user.username}` : "/account", label: "Open dashboard" }
     : { href: "/login", label: "Sign in" };
@@ -117,13 +122,13 @@ export default async function Home() {
             </div>
             {user && <Link href={user.username ? `/${user.username}` : "/account"} className="home-link">Your dashboard →</Link>}
           </div>
-          {publicWorkspaces.length ? (
+          {publicLinks.length ? (
             <ul className="home-list">
-              {publicWorkspaces.slice(0, 8).map((ws) => (
+              {publicLinks.map(({ ws, href }) => (
                 <li key={ws.id}>
-                  <Link href={`/w/${ws.slug}`} className="home-list__row">
+                  <Link href={href} className="home-list__row">
                     <span className="home-list__name">{ws.name}</span>
-                    <span className="home-list__slug">/w/{ws.slug}</span>
+                    <span className="home-list__slug">{href}</span>
                     {ws.description && <span className="home-list__desc">{ws.description}</span>}
                     <span className="home-list__go"><Icon name="arrow" size={15} /></span>
                   </Link>

@@ -49,6 +49,17 @@ There is one write endpoint for content: `POST /changesets`. A changeset holds o
 | 415 | `unsupported_type` | File type not allowed |
 | 429 | `rate_limited` | Too many requests; wait `Retry-After` seconds |
 
+## MCP connector
+
+ATLAS also exposes a Model Context Protocol (MCP) server for harnesses that support MCP connectors. It uses the same user-level credentials as the API.
+
+- Endpoint: `/mcp` (also `/api/mcp` and `/api/v1/mcp`)
+- Transport: streamable HTTP (JSON-RPC over POST)
+- Auth: `Authorization: Bearer at_…` or HTTP Basic auth with `client_id:client_secret` from an MCP OAuth client created on the Account page.
+- Tools: `list_workspaces`, `get_workspace`, `get_tree`, `get_page`, `search_pages`, `submit_changeset`
+
+Create and rotate MCP OAuth clients on the Account page. The client secret is shown only once.
+
 ## Rate limits
 
 Per token, or per IP for anonymous calls. Defaults: 600 reads and 120 writes per minute. Operators can change them; see [[operate/index]].

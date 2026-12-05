@@ -48,6 +48,7 @@ const SECTIONS: Section[] = [
     ],
   },
   { slug: "operate", name: "Operate", pages: [{ path: "operate/index", file: C("operate/index.md") }] },
+  { slug: "changelog", name: "Changelog", pages: [{ path: "changelog/index", file: C("changelog/index.md") }] },
 ];
 
 export type DocPage = { path: string; title: string; content: string };

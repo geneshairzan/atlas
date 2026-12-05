@@ -105,6 +105,32 @@ export async function authenticateApi(req: Request, slug: string, scope: "read" 
   const { workspace } = await findWorkspaceBySlug(slug);
   if (!workspace) throw new ApiError(404, "not_found", "Workspace not found");
   const authz = req.headers.get("authorization");
+  if (authz?.startsWith("Basic ")) {
+    const decoded = Buffer.from(authz.slice(6).trim(), "base64").toString("utf8");
+    const idx = decoded.indexOf(":");
+    const clientId = idx >= 0 ? decoded.slice(0, idx) : "";
+    const secret = idx >= 0 ? decoded.slice(idx + 1) : "";
+    const [token] = await db.select().from(apiTokens).where(eq(apiTokens.id, clientId)).limit(1);
+    if (!token || token.revokedAt || !token.userId) {
+      if (workspace.visibility === "private") throw new ApiError(404, "not_found", "Workspace not found");
+      throw new ApiError(401, "unauthorized", "Invalid client credentials");
+    }
+    if (sha256(secret) !== token.tokenHash) {
+      if (workspace.visibility === "private") throw new ApiError(404, "not_found", "Workspace not found");
+      throw new ApiError(401, "unauthorized", "Invalid client credentials");
+    }
+    const role = await getRole(workspace.id, token.userId);
+    if (!role) {
+      if (workspace.visibility === "private") throw new ApiError(404, "not_found", "Workspace not found");
+      throw new ApiError(401, "unauthorized", "This client does not have access to this workspace");
+    }
+    if (scope === "write" && !roleAtLeast(role, "admin"))
+      throw new ApiError(403, "forbidden", "Your role in this workspace cannot write with a key");
+    if (!token.scopes.includes(scope)) throw new ApiError(403, "forbidden", `Token lacks '${scope}' scope`);
+    await db.update(apiTokens).set({ lastUsedAt: new Date() }).where(eq(apiTokens.id, token.id));
+    const userId = token.userId;
+    return { kind: "token", token, workspace, actor: tokenActor(token), userId, role };
+  }
   if (authz?.startsWith("Bearer ")) {
     const raw = authz.slice(7).trim();
     const [token] = await db.select().from(apiTokens).where(eq(apiTokens.tokenHash, sha256(raw))).limit(1);

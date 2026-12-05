@@ -42,6 +42,7 @@ export function ActionForm({ action, children, submitLabel = "Save", submitClass
         {state?.error && <span className="dn-error" role="alert">{state.error}</span>}
         {state?.ok && state.message && <span className="dn-ok" role="status">{state.message}</span>}
       </div>
+      {state?.clientId && <div className="dn-secret"><div className="dn-hint">Client ID</div><div className="dn-secret-row"><code>{state.clientId}</code><button type="button" className="dn-btn dn-btn--sm" onClick={() => navigator.clipboard?.writeText(state.clientId!)}>Copy</button></div></div>}
       {state?.secret && <SecretBox label={state.secretLabel ?? "Copy this now. It is shown only once."} value={state.secret} />}
     </form>
   );

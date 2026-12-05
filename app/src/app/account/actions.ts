@@ -89,3 +89,35 @@ export async function revokeUserTokenAction(_prev: ActionState, fd: FormData): P
   revalidatePath("/account");
   return done("Key revoked.");
 }
+
+/** Create an MCP OAuth client (user-level). client_id = token id, client_secret = raw token. */
+export async function createMcpOAuthClientAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireUser("/account");
+  const name = String(fd.get("name") ?? "").trim() || "MCP OAuth client";
+  if (name.length > 60) return fail("Name is up to 60 characters.");
+  const t = newApiToken();
+  const meta = await requestMeta();
+  const [row] = await db.transaction(async (tx) => {
+    const [r] = await tx.insert(apiTokens).values({ userId: user.id, name, tokenHash: t.hash, prefix: t.prefix, scopes: ["read", "write"], createdBy: user.id }).returning();
+    await recordAudit({ workspaceId: null, actor: userActor(user), action: "mcp_oauth_client.create", entityType: "mcp_oauth_client", entityId: r.id, after: { name, prefix: t.prefix }, meta }, tx);
+    return [r];
+  });
+  revalidatePath("/account");
+  return done("MCP OAuth client created.", { clientId: row.id, secret: t.raw, secretLabel: "Client secret. Copy it now; it is shown only once." });
+}
+
+/** Rotate an MCP OAuth client's secret (client_id stays the same). */
+export async function rotateMcpOAuthClientAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireUser("/account");
+  const id = String(fd.get("id") ?? "");
+  const t = newApiToken();
+  const [row] = await db
+    .update(apiTokens)
+    .set({ tokenHash: t.hash, prefix: t.prefix, revokedAt: null, lastUsedAt: null })
+    .where(and(eq(apiTokens.id, id), eq(apiTokens.userId, user.id)))
+    .returning();
+  if (!row) return fail("Client not found.");
+  await recordAudit({ workspaceId: null, actor: userActor(user), action: "mcp_oauth_client.rotate", entityType: "mcp_oauth_client", entityId: row.id, meta: await requestMeta() });
+  revalidatePath("/account");
+  return done("Client secret rotated.", { clientId: row.id, secret: t.raw, secretLabel: "New client secret. Copy it now; it is shown only once." });
+}

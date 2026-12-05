@@ -5,7 +5,7 @@ import { currentSessionId, requireUser } from "@/lib/auth";
 import { sentraConfig } from "@/lib/sentra";
 import { ActionForm } from "../admin/_components/ActionForm";
 import { TopBar } from "../admin/_components/TopBar";
-import { createUserTokenAction, revokeOtherSessionsAction, revokeSessionAction, revokeUserTokenAction } from "./actions";
+import { createMcpOAuthClientAction, createUserTokenAction, revokeOtherSessionsAction, revokeSessionAction, revokeUserTokenAction, rotateMcpOAuthClientAction } from "./actions";
 
 export const metadata = { title: "Account" };
 export const dynamic = "force-dynamic";
@@ -114,6 +114,50 @@ export default async function AccountPage() {
               <tr><th>Transport</th><td>Streamable HTTP (JSON-RPC over POST)</td></tr>
               <tr><th>Auth header</th><td><code>Authorization: Bearer at_…</code></td></tr>
               <tr><th>Tools</th><td><code>list_workspaces</code>, <code>get_workspace</code>, <code>get_tree</code>, <code>get_page</code>, <code>search_pages</code>, <code>submit_changeset</code></td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section className="dn-section">
+          <h2>MCP OAuth clients</h2>
+          <p className="dn-hint">
+            OAuth client credentials for MCP connectors. Use HTTP Basic auth with <code>client_id:client_secret</code>, or pass the secret as a Bearer token.
+          </p>
+          <div className="dn-card dn-section">
+            <ActionForm action={createMcpOAuthClientAction} submitLabel="Generate client" resetOnSuccess>
+              <div className="dn-field">
+                <label htmlFor="oauth-name">Name</label>
+                <input id="oauth-name" name="name" maxLength={60} placeholder="e.g. claude-desktop" className="dn-input" />
+              </div>
+            </ActionForm>
+          </div>
+          <table className="dn-table">
+            <thead><tr><th>Name</th><th>Client ID</th><th>Secret</th><th>Scopes</th><th>Last used</th><th>Status</th><th /></tr></thead>
+            <tbody>
+              {keys.map((k) => (
+                <tr key={k.id}>
+                  <td>{k.name}</td>
+                  <td><code>{k.id}</code></td>
+                  <td><code>{k.prefix}…</code></td>
+                  <td>{k.scopes.join(", ")}</td>
+                  <td>{fmt(k.lastUsedAt)}</td>
+                  <td>{k.revokedAt ? <span className="dn-badge dn-badge--danger">Revoked</span> : <span className="dn-badge dn-badge--ok">Active</span>}</td>
+                  <td className="dn-row-actions">
+                    {!k.revokedAt && (
+                      <>
+                        <ActionForm action={rotateMcpOAuthClientAction} submitLabel="Rotate" submitClass="dn-btn dn-btn--sm" inline>
+                          <input type="hidden" name="id" value={k.id} />
+                        </ActionForm>
+                        <ActionForm action={revokeUserTokenAction} submitLabel="Revoke" submitClass="dn-btn dn-btn--sm dn-btn--danger" inline
+                          confirm={`Revoke client "${k.name}"?`}>
+                          <input type="hidden" name="id" value={k.id} />
+                        </ActionForm>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {!keys.length && <tr><td colSpan={7} className="dn-muted">No clients yet.</td></tr>}
             </tbody>
           </table>
         </section>

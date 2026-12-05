@@ -6,6 +6,8 @@ export type ActionState = {
   /** Shown once in a copy box (invite link, API token). */
   secret?: string;
   secretLabel?: string;
+  /** OAuth client id (shown once / always). */
+  clientId?: string;
 } | null;
 
 export const fail = (error: string): ActionState => ({ ok: false, error });

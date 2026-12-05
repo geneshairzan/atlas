@@ -104,6 +104,21 @@ export default async function AccountPage() {
         </section>
 
         <section className="dn-section">
+          <h2>MCP connector</h2>
+          <p className="dn-hint">
+            Point an MCP-capable harness at ATLAS with one of your user-level keys above. The key carries your role in each workspace.
+          </p>
+          <table className="dn-table">
+            <tbody>
+              <tr><th>Endpoint</th><td><code>{(process.env.APP_URL ?? "").replace(/\/$/, "")}/mcp</code> <span className="dn-muted">(also /api/mcp and /api/v1/mcp)</span></td></tr>
+              <tr><th>Transport</th><td>Streamable HTTP (JSON-RPC over POST)</td></tr>
+              <tr><th>Auth header</th><td><code>Authorization: Bearer at_…</code></td></tr>
+              <tr><th>Tools</th><td><code>list_workspaces</code>, <code>get_workspace</code>, <code>get_tree</code>, <code>get_page</code>, <code>search_pages</code>, <code>submit_changeset</code></td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section className="dn-section">
           <h2>Sessions</h2>
           <table className="dn-table">
             <thead><tr><th>Started</th><th>Last seen</th><th>Expires</th><th>IP</th><th>Device</th><th /></tr></thead>

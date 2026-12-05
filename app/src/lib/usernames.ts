@@ -13,7 +13,9 @@ const RESERVED_USERNAMES = new Set([
 /** A URL-safe base handle from a display name, then the email local part. */
 export function baseUsername(name: string | null | undefined, email: string | null | undefined): string {
   const fromName = slugify(name ?? "", 32);
-  const fromEmail = slugify((email ?? "").split("@")[0] ?? "", 32);
+  // Default handle: email local part with all symbols removed (e.g. genesha.irzan -> geneshairzan).
+  const local = (email ?? "").split("@")[0] ?? "";
+  const fromEmail = local.replace(/[^a-z0-9]/gi, "").toLowerCase().slice(0, 32);
   const base = fromName || fromEmail || "user";
   return base.length < 3 ? `${base}-atlas`.slice(0, 40) : base;
 }

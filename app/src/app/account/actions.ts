@@ -1,10 +1,12 @@
 "use server";
 
-import { and, eq, gt, isNull, ne } from "drizzle-orm";
+import { and, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { apiTokens, sessions } from "@/db/schema";
-import { currentSessionId, requireUser } from "@/lib/auth";
+import { apiTokens, sessions, users } from "@/db/schema";
+import { validateUsername } from "@/lib/usernames";
+import { currentSessionId, requireUser, safeNext } from "@/lib/auth";
 import { userActor } from "@/lib/access";
 import { recordAudit } from "@/lib/audit";
 import { newApiToken } from "@/lib/crypto";
@@ -88,6 +90,18 @@ export async function revokeUserTokenAction(_prev: ActionState, fd: FormData): P
   if (!revoked) return fail("Key not found or already revoked.");
   revalidatePath("/account");
   return done("Key revoked.");
+}
+
+export async function setUsernameAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireUser("/account");
+  const username = String(fd.get("username") ?? "").trim().toLowerCase();
+  const err = validateUsername(username);
+  if (err) return fail(err);
+  const [taken] = await db.select({ id: users.id }).from(users).where(and(sql`lower(${users.username}) = ${username}`, sql`${users.id} <> ${user.id}`)).limit(1);
+  if (taken) return fail("That username is already taken.");
+  await db.update(users).set({ username }).where(eq(users.id, user.id));
+  revalidatePath("/account");
+  redirect(safeNext(String(fd.get("next") ?? "/")));
 }
 
 /** Create an MCP OAuth client (user-level). client_id = token id, client_secret = raw token. */

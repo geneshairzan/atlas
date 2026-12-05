@@ -8,7 +8,7 @@ import { randomToken, sha256 } from "./crypto";
 import { recordAudit } from "./audit";
 import type { RequestMeta } from "./request";
 import { deriveFlags, type SentraUserInfo } from "./sentra";
-import { ensureUsername } from "./usernames";
+// Username is chosen by the user on first sign-in; see /username.
 
 /**
  * Sign-in is delegated to SENTRA (see src/lib/sentra.ts and /auth/*).
@@ -127,6 +127,5 @@ export async function upsertUserFromSentra(info: SentraUserInfo, meta?: RequestM
     }
     return user;
   });
-  // Outside the transaction: the new row must be visible before the handle is chosen.
-  return ensureUsername(user);
+  return user;
 }

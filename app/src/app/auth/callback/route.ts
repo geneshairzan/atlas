@@ -53,6 +53,7 @@ export async function GET(req: Request) {
     const user = await upsertUserFromSentra(info, meta);
     await createSession(user.id, meta);
     await recordAudit({ workspaceId: null, actor: { type: "user", id: user.id, label: user.email || user.sentraId }, action: "session.start", entityType: "user", entityId: user.id, after: { roles: info.roles }, meta });
+    if (!user.username) return to(`/username?next=${encodeURIComponent(safeNext(saved.next))}`);
     return to(safeNext(saved.next));
   } catch (e) {
     console.error("SENTRA sign-in failed:", e instanceof SentraError ? `${e.status} ${e.code} ${e.message}` : e);

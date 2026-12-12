@@ -12,6 +12,7 @@ import (
 	"github.com/aetosky/atlas/be/internal/meta"
 	"github.com/aetosky/atlas/be/internal/review"
 	"github.com/aetosky/atlas/be/internal/web"
+	"github.com/aetosky/atlas/be/internal/wiki"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -31,5 +32,6 @@ func New(pool *pgxpool.Pool) http.Handler {
 	meta.Register(mux)
 	web.Register(mux, pool)
 	review.Register(mux, pool)
+	wiki.Register(mux, pool)
 	return mux
 }

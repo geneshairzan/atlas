@@ -143,3 +143,6 @@ func EnforceLimit(kind, key string) error {
 	}
 	return nil
 }
+
+// ResetLimiters drops the read/write limiters so the next call re-reads RATE_LIMIT_* (tests).
+func ResetLimiters() { limitersOnce = sync.Once{} }

@@ -11,7 +11,7 @@ applies_to: app/, deployment
 
 | Field | Value |
 |---|---|
-| Status | Accepted (Phases 0-1 done) |
+| Status | Accepted, in progress (Phases 0-1 done and deployed; Phases 2-4 partly built) |
 | Author | Genesha Irzan |
 | Created | 2026-12-12 |
 | Replaces | Single Next.js process (docs/ARCHITECTURE.md Sections 1 and 9) |
@@ -47,21 +47,23 @@ applies_to: app/, deployment
 
 ### 4.1 Target layout
 
+One container (decision: keep deployment full-stack, one Dokploy service, one port, one volume).
+
 ```
-                ┌──────────── nginx :80/:443 ────────────┐
- browser ──────►│ /            → fe:3000  (Next.js)      │
- agents/MCP ───►│ /api/        → be:8080  (Go)           │
-                │ /mcp, /auth/, /logout → be:8080        │
-                └────────────────────────────────────────┘
-                     fe ──(server-side fetch)──► be ──► PostgreSQL
-                                                  └──► /storage volume
+            ┌──────────────── one container (app/Dockerfile) ─────────────────┐
+ browser ──►│ nginx :PORT ─ /                      → Next.js 127.0.0.1:3001   │
+ agents ───►│             ─ /api/, /mcp, /auth/, /logout → Go 127.0.0.1:8080  │
+            │ Next.js ──(server-side fetch, /api/internal/…)──► Go ──► PostgreSQL
+            │                                                  └──► /app/storage
+            └──────────────────────────────────────────────────────────────────┘
 ```
 
-| Service | Image | Owns |
+| Part | Path | Owns |
 |---|---|---|
-| `nginx` | `nginx:1.29-alpine` + `deploy/nginx.conf` | TLS (or upstream proxy does it), routing, body size limit, headers |
-| `fe` | Existing Next.js standalone image, logic removed | Pages, layouts, markdown rendering, diff rendering, product docs |
-| `be` | New Go binary, distroless or alpine | API, MCP, auth/session, changeset engine, audit, attachments, migrations, maintenance |
+| nginx | `app/deploy/nginx.conf` | Routing, body size limit, forwarded headers; hides `/api/internal/` |
+| Frontend | `app/frontend` (Next.js) | Pages, layouts, Markdown rendering, diff rendering, product docs |
+| Backend | `app/backend` (Go binary `atlas`) | API, MCP, sign-in and session, changeset engine, audit, attachments, migrations, maintenance |
+| Start | `app/deploy/entrypoint.sh` | `atlas migrate`, then the three processes; if one exits, the container exits |
 
 ### 4.2 nginx routing
 
@@ -90,8 +92,8 @@ Proxy rules:
 |---|---|---|
 | Go version | 1.25 | Standard `net/http` router supports methods and path patterns |
 | HTTP | Standard library `net/http` | No framework needed for about 25 routes |
-| DB | `pgx/v5` + `sqlc` | Typed queries from plain SQL; no ORM |
-| Migrations | Keep the existing SQL files in `app/drizzle/`, move them to `be/migrations/`, run with `goose` | Same schema; the baseline is migration 0003 |
+| DB | `pgx/v5`, hand-written SQL, generic row scanners | No ORM and no code generator to install |
+| Migrations | SQL files in `app/backend/migrations`, embedded in the binary; `atlas migrate` is Drizzle-compatible (same journal table and hashes) | Existing databases continue with no baseline step (verified: 0 applied on a migrated database) |
 | Validation | Hand-written checks per request type | Mirrors today's zod schemas one to one |
 | Config | Same env vars as today (`DATABASE_URL`, `APP_URL`, `SENTRA_*`, `SESSION_HOURS`, `MAX_UPLOAD_BYTES`, `RATE_LIMIT_*`, `STORAGE_DIR`) | No deployment config change for operators |
 | Commands | One binary: `atlas serve`, `atlas migrate`, `atlas maintenance [--dry-run]`, `atlas sentra-setup`, `atlas seed` | Replaces `scripts/*.ts` |
@@ -99,39 +101,38 @@ Proxy rules:
 
 Module map (TypeScript today → Go package):
 
-| Today (`app/src/lib`) | Go package |
+| Today (`app/frontend/src/lib`) | Go package (`app/backend/internal/`) |
 |---|---|
-| `access.ts`, `auth.ts`, `sentra.ts`, `sentra-admin.ts`, `usernames.ts` | `internal/auth` |
-| `changesets/**`, `pages.ts`, `tree.ts`, `folders.ts`, `search.ts` | `internal/wiki` |
-| `reviews.ts`, `review-projects.ts` | `internal/review` |
-| `audit.ts` | `internal/audit` |
-| `attachments.ts`, `storage.ts` | `internal/files` |
-| `workspaces.ts`, `workspace-lifecycle.ts`, `workspace-owner.ts`, `invites.ts`, `maintenance.ts` | `internal/workspace` |
-| `mcp.ts`, `openapi.ts` | `internal/mcp`, `internal/api` |
-| `ratelimit.ts`, `crypto.ts`, `slug.ts`, `request.ts` | `internal/platform` |
+| `access.ts`, `auth.ts` (session read) | `access` |
+| `sentra.ts`, `sentra-admin.ts`, sign-in routes | `authn` |
+| `changesets/**`, `pages.ts`, `tree.ts`, `folders.ts`, `search.ts`, `slug.ts` | `wiki` |
+| `reviews.ts`, `review-projects.ts` | `review` |
+| `audit.ts` | `audit` |
+| `attachments.ts`, `storage.ts` | `files` |
+| `workspaces.ts`, `workspace-lifecycle.ts`, `workspace-owner.ts`, `invites.ts`, `maintenance.ts` | `wiki` |
+| `mcp.ts` | `mcp` |
+| `openapi.ts`, `changelog.ts`, `build.ts` | `meta` (embedded `openapi.json`, `changelog.json`) |
+| `ratelimit.ts`, `request.ts`, CSRF, error envelope | `httpx` |
 
 ### 4.4 Frontend changes
 
 | Item | Change |
 |---|---|
-| Server components | Replace direct `db` / `src/lib` calls with a typed `api` client that calls `http://be:8080` and forwards the `atlas_session` cookie |
+| Server components | Replace direct `db` / `src/lib` calls with `src/lib/be.ts`, which calls `/api/internal/…` on 127.0.0.1:8080 and forwards the `atlas_session` cookie, client IP and user agent |
 | Server actions | Keep them as thin forwarders to BE endpoints (form posts stay working without client JS) |
-| New BE endpoints for the UI | Dashboard, members, tokens, groups, settings, review decisions and comments, admin. These exist only as server actions today |
+| New BE endpoints for the UI | Under `/api/internal/` (nginx returns 404 from outside; not in OpenAPI or `build_id`): dashboard, members, tokens, groups, settings, review decisions and comments, admin |
 | Markdown | Stays in FE (`src/lib/markdown/**`): BE returns raw Markdown, FE renders it |
 | Diff | BE returns old/new content per file (today's `previewChangeset`); FE keeps `src/lib/diff/**` for rendering |
 | Removed from FE | `src/db/**`, `drizzle-orm`, `postgres`, `@node-rs/argon2`, migration files and scripts |
 
-### 4.5 Compose
+### 4.5 Build and local run
 
-```yaml
-services:
-  nginx: { image: nginx:alpine, ports: ["80:80"], volumes: ["./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro"], depends_on: [fe, be] }
-  fe:    { build: ./app, environment: { BE_URL: http://be:8080 } }
-  be:    { build: ./be, env_file: .env, volumes: ["storage:/storage"] }
-volumes: { storage: {} }
-```
-
-Only `nginx` publishes a port. Postgres stays external (`DATABASE_URL`), as today.
+| Item | Value |
+|---|---|
+| Dokploy | Dockerfile in `app`, context `app`, port `3000`, health `/api/health`, volume `/app/storage`. Unchanged from before this RFC |
+| Local | `docker compose up` in `app/` (one service, port `ATLAS_PORT`, default 8000) |
+| Go tests | `app/backend/test.sh` (throwaway Postgres in Docker) |
+| Contract suite | `app/backend/contract/run.sh`: builds the image, runs 36 black-box HTTP tests against nginx |
 
 ## 5. Migration plan
 
@@ -139,24 +140,25 @@ Each phase ships on its own and can be rolled back by changing one nginx `locati
 
 | Phase | Work | Exit criteria |
 |---|---|---|
-| 0 | Add nginx and compose. Every location points to the current Next.js app | No behaviour change; health green behind nginx. **Done 2026-12-12** |
-| 1 | Go skeleton in `be/`: config, DB pool, `/api/health` (nginx routes it to BE) | BE health green behind nginx. **Done 2026-12-12** |
+| 0 | Add nginx and compose. Every location points to the current Next.js app | No behaviour change; health green behind nginx. **Done and deployed** |
+| 1 | Go skeleton: config, DB pool, `/api/health` (nginx routes it to BE), Go migrator | BE health green behind nginx. **Done and deployed** |
 | 2 | Session and API-key auth in BE. Read API: `/api/v1/w/**` GETs, `/api/v1/workspaces`, `/api/v1/review/**` GETs, attachments raw | BE reads sessions written by the Node app; contract tests pass on both builds; nginx switches these paths to BE |
 | 3 | Write API: changesets, attachments upload, review submit; audit and rate limits | Engine tests ported and passing; 409/403/429 behaviour identical |
-| 4 | MCP, OpenAPI JSON, changelog | MCP tools pass the same calls as today |
+| 4 | MCP, OpenAPI JSON, changelog | MCP tools pass the same calls as today. OpenAPI and changelog **built** |
 | 5 | Auth flow (`/auth/*`, `/logout`) and UI-only endpoints | FE no longer imports `src/db` |
-| 6 | Move migrations and `scripts/*` to `atlas` subcommands; remove DB code and deps from FE | FE image has no DB credentials |
+| 6 | Move `scripts/*` to `atlas` subcommands; remove DB code and deps from FE | FE process has no DB credentials. Migrations already moved |
 
-Migrations stay in the Node entrypoint until Phase 6, so only one service ever migrates the schema.
+Only `atlas migrate` migrates the schema (moved early: it is Drizzle-compatible and verified on an existing database).
 
 ## 6. Risks
 
 | Risk | Mitigation |
 |---|---|
-| Behaviour drift between TS and Go engine (conflict checks, self-approval, group scope) | Port `tests/engine/**` first; run contract tests against both builds before each switch |
+| Behaviour drift between TS and Go engine (conflict checks, self-approval, group scope) | Contract suite (36 tests) is green on Node; switch an nginx location only when it is green on Go too |
+| One container runs three processes | Entrypoint exits when any process exits, so Dokploy restarts the whole container |
 | Two writers to one schema during migration | Only one service owns each endpoint at a time; nginx decides. Schema changes frozen until Phase 6 |
 | Extra hop for every page render (FE → BE) | Same host network; batch reads per page (one call per page where possible) |
-| Drizzle migration journal vs goose table | Baseline goose at 0003 on existing databases; new databases run all files |
+| Migration journal | Go migrator uses the Drizzle journal table and hashes; no baseline needed |
 | Rewrite cost (about 5,600 lines of logic plus tests) | Phased; each phase is useful alone and reversible |
 
 ## 7. Alternatives considered
@@ -177,12 +179,19 @@ Migrations stay in the Node entrypoint until Phase 6, so only one service ever m
 
 | Date | Phase | Change |
 |---|---|---|
-| 2026-12-12 | 0-1 | `docker-compose.yml`, `deploy/nginx.conf`, `be/` (Go module, `cmd/atlas`, Dockerfile). Smoke test through nginx: `/`, `/login`, `/api/docs`, `/api/v1/openapi.json`, `/mcp` served by FE; `/api/health` served by BE with DB connected |
+| 2026-12-12 | 0-1 | nginx, compose, Go skeleton with `/api/health` |
+| 2026-12-12 | 1 | One full-stack image; Go foundation (store, httpx, access, audit); Go migrator; migrations moved |
+| 2026-12-12 | 2-5 (part) | Go: sign-in (`authn`), `meta` (changelog, OpenAPI), ATLAS Review API with tests; frontend client `be.ts`; internal endpoints `/api/internal/me`, `/access` |
+| 2026-12-13 | test | Contract suite: 36 tests green on Node |
+| 2026-12-13 | layout | Repo restructured: `app/frontend`, `app/backend`, `app/deploy`, `app/Dockerfile`. Deployed |
+| Next | 2-3 | Documents API in Go (in progress), then switch `/api/*`, `/auth/*`, `/logout` to Go when the suite is green |
 
-## 10. Open questions
+## 10. Decisions and open questions
 
-| # | Question |
-|---|---|
-| A | Keep server actions as forwarders, or move UI writes to client-side `fetch` to BE? |
-| B | Repository layout: `be/` next to `app/` (proposed), or rename `app/` to `fe/`? |
-| C | TLS at nginx, or keep TLS at the Dokploy/Traefik layer and run nginx on plain HTTP? |
+| # | Item | Status |
+|---|---|---|
+| A | Server actions stay as thin forwarders to the backend (forms work without client JS) | Decided |
+| B | Layout `app/frontend`, `app/backend`, `app/deploy`, `app/Dockerfile` | Decided, done |
+| C | TLS stays at the Dokploy/Traefik layer; nginx serves plain HTTP inside the container | Decided |
+| D | Rename the Go module from `github.com/aetosky/atlas/be` to match `app/backend` | Open: after the port, in one pass |
+| E | Node issues found by the contract suite (MCP writes without the CSRF check, MCP 403 vs REST 404 for out-of-scope pages, no `no-store` on errors): fix in Go or keep parity | Open: proposal is to keep parity at switch time, then fix in Go with a changelog entry |

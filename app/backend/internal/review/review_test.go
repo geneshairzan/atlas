@@ -456,7 +456,7 @@ func TestReviews(t *testing.T) {
 
 	t.Run("projects list per caller", func(t *testing.T) {
 		r := f.do("GET", "/api/v1/review/projects", bearer(raw), nil)
-		if r.raw != fmt.Sprintf(`{"projects":[{"slug":"%s","name":"Review test","role":null,"waiting":null,"web_url":"/review/%s"}]}`+"\n", p.Slug, p.Slug) {
+		if r.raw != fmt.Sprintf(`{"projects":[{"slug":"%s","name":"Review test","role":null,"waiting":null,"web_url":"/review/%s"}]}`, p.Slug, p.Slug) {
 			t.Fatal(r.raw)
 		}
 		r = f.do("GET", "/api/v1/review/projects", bearer(ownerKey), nil)

@@ -2,6 +2,7 @@
 //
 //	atlas serve     HTTP API on PORT (default 8080)
 //	atlas migrate   apply SQL migrations (embedded from app/backend/migrations)
+//	atlas maintenance [--dry-run] [--attachment-days 7]   daily purge of unlinked attachments and expired workspaces
 package main
 
 import (
@@ -12,12 +13,15 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
+	"strconv"
 	"syscall"
 	"time"
 
 	"github.com/aetosky/atlas/be/internal/httpx"
 	"github.com/aetosky/atlas/be/internal/server"
 	"github.com/aetosky/atlas/be/internal/store"
+	"github.com/aetosky/atlas/be/internal/wiki"
 	"github.com/aetosky/atlas/be/migrations"
 )
 
@@ -44,8 +48,17 @@ func main() {
 		err = serve(ctx, server.New(pool))
 	case "migrate":
 		err = store.Migrate(ctx, pool, migrations.FS)
+	case "maintenance":
+		args := os.Args[2:]
+		days := 7
+		if i := slices.Index(args, "--attachment-days"); i >= 0 && i+1 < len(args) {
+			if n, e := strconv.Atoi(args[i+1]); e == nil && n != 0 {
+				days = n
+			}
+		}
+		err = wiki.Maintenance(ctx, pool, slices.Contains(args, "--dry-run"), days, func(f string, a ...any) { fmt.Printf(f, a...) })
 	default:
-		err = fmt.Errorf("unknown command %q (serve, migrate)", cmd)
+		err = fmt.Errorf("unknown command %q (serve, migrate, maintenance)", cmd)
 	}
 	if err != nil {
 		log.Fatal(err)

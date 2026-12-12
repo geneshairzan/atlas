@@ -46,6 +46,20 @@ There is one write endpoint for content: `POST /changesets`. A changeset holds o
 - A stale `base_revision` returns `409 conflict` with the affected paths.
 - Send an `Idempotency-Key` header to make retries safe.
 
+## RFC review
+
+Tasks, plans and RFCs use their own endpoints, not changesets:
+
+| Method | Path | Use |
+|---|---|---|
+| POST | `/reviews` | Submit or revise by `task_id`. Same content again changes nothing |
+| GET | `/reviews?status=&kind=&rfc_no=` | List, newest first |
+| GET | `/reviews/{task_id}` | Status, `approved_is_current`, decision, comments, content |
+| GET | `/rfcs/{number}` | Look up an RFC by number (`7` or `RFC-0007`) |
+
+- Members only, even in a public workspace. Group-restricted tokens get `403`.
+- Keys never approve or reject. A reviewer decides in the web app, one revision at a time.
+
 ## Errors
 
 ```json
@@ -70,7 +84,7 @@ ATLAS also exposes a Model Context Protocol (MCP) server for harnesses that supp
 - Endpoint: `/mcp` (also `/api/mcp` and `/api/v1/mcp`)
 - Transport: streamable HTTP (JSON-RPC over POST)
 - Auth: `Authorization: Bearer at_…` or HTTP Basic auth with `client_id:client_secret` from an MCP OAuth client created on the Account page.
-- Tools: `get_build_info`, `list_workspaces`, `get_workspace`, `get_tree`, `get_page`, `search_pages`, `submit_changeset`
+- Tools: `get_build_info`, `list_workspaces`, `get_workspace`, `get_tree`, `get_page`, `search_pages`, `submit_changeset`, `submit_review`, `get_review`, `get_rfc`, `list_reviews`
 
 Create and rotate MCP OAuth clients on the Account page. The client secret is shown only once.
 

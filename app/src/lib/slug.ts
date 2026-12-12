@@ -36,7 +36,7 @@ export function validatePathSegment(seg: string): string | null {
 
 /** First URL segment after /{owner}/{slug} reserved for system pages (no _/ prefix). */
 export const SYSTEM_SEGMENTS = new Set([
-  "settings", "members", "tokens", "groups", "review", "audit", "search", "history", "overview",
+  "settings", "members", "tokens", "groups", "review", "rfcs", "audit", "search", "history", "overview",
 ]);
 
 export const isSystemSegment = (seg: string) => SYSTEM_SEGMENTS.has(seg.toLowerCase());

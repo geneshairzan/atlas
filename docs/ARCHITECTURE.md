@@ -66,12 +66,26 @@ Keys come in two shapes: a **workspace key** (`api_tokens.workspace_id`) is boun
 | `/w/[workspace]/_/review`, `_/review/[number]`, `_/audit` | D |
 | `/api/v1/**` except audit | B |
 | `/api/v1/w/[slug]/audit` (+ export) | D |
+| `/[owner]/[workspace]/rfcs`, `rfcs/[taskId]`; `/api/v1/w/[slug]/reviews`, `reviews/[taskId]`, `rfcs/[number]` (RFC review) | D |
 
 Rules:
 - On disk the system folder is `src/app/w/[workspace]/%5F/` (Next.js skips folders that start with `_`; `%5F` is the encoded form and serves `/w/[workspace]/_/…`). Never create `src/app/w/[workspace]/_/`.
 - `_` is the reserved system segment inside a workspace. Group and page slugs match `^[a-z0-9]…`, so they never collide.
 - Pages under `/w/[workspace]/_/…` render inside the C shell. They must work before C lands (the shell only wraps `children`).
 - Private workspace without access: 404 (signed in) or login redirect (anonymous). Never reveal existence.
+
+## 3a. RFC review (merged from wreview)
+
+| Part | Where |
+|---|---|
+| Tables | `review_documents` (task_id, kind, rfc_no, status, current_rev, approved_rev), `review_revisions` (immutable bodies), `review_decisions`, `review_comments`; `workspaces.rfc_seq` allocates RFC numbers. Migration `drizzle/0002_reviews.sql` |
+| Logic | `src/lib/reviews.ts`: submit (upsert by task_id, row lock), load, list, decide (reviewer role, revision must be current, self-approval rule), comment, resolve |
+| API | `src/app/api/v1/_lib/reviews.ts` (`reviewAuth`: members only, group-scoped tokens 403); routes under `api/v1/w/[slug]/reviews` and `rfcs`. Submit only; no decision endpoint |
+| MCP | `submit_review`, `get_review`, `get_rfc`, `list_reviews` in `src/lib/mcp.ts` |
+| UI | `src/app/[username]/[workspace]/rfcs/**`, server actions for decisions and comments; `ReviewActions` reused with `sticky` and `comment` |
+| Skills | `skills/atlas-review-read`, `skills/atlas-review-write`, `review` commands in `skills/_cli/atlas` |
+
+`rfcs` is a reserved workspace path segment.
 
 ## 4. Content model
 
@@ -165,7 +179,7 @@ Base `/api/v1/w/{slug}`. JSON errors: `{error:{code,message,details}}`. Auth: `A
 | B: API and engine | `src/lib/changesets/**`, `src/lib/attachments.ts`, `src/lib/storage.ts`, `src/app/api/v1/**` (not `audit`), `scripts/purge-attachments.ts`, `tests/engine/**` |
 | C: Reader | `src/app/w/[workspace]/layout.tsx`, `src/app/w/[workspace]/[[...path]]/**`, `src/app/w/[workspace]/_/{search,history}/**`, `src/lib/markdown/**`, `src/components/reader/**`, `src/styles/reader.css`, `tests/markdown/**` |
 | D: Review and audit | `src/app/w/[workspace]/_/{review,audit}/**`, `src/app/api/v1/w/[slug]/audit/**`, `src/lib/diff/**`, `src/components/review/**`, `src/styles/diff.css`, `tests/diff/**` |
-| E: Skill and docs | `skills/atlas/**`, `docs/API.md`, `app/README.md`, `src/lib/templates/schema-page.md` |
+| E: Skill and docs | `skills/**`, `docs/API.md`, `app/README.md`, `src/lib/templates/schema-page.md` |
 
 Shared rules for every agent:
 - Do not edit files outside your ownership. Need a foundation change or a new dependency: do not install; list it in your final report.

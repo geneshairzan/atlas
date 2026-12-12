@@ -67,6 +67,7 @@ export default async function UserDashboardPage({ params }: { params: Promise<Pa
         <section className="dash-stats" aria-label="Summary">
           <Stat label="Workspaces" value={data.totals.workspaces} />
           <Stat label="Pending review" value={data.totals.pending} accent={data.totals.pending > 0} />
+          <Stat label="RFCs waiting" value={data.totals.rfcsWaiting} accent={data.totals.rfcsWaiting > 0} />
           <Stat label="Pages" value={data.totals.pages} />
           <Stat label="Changesets" value={data.totals.changesets} />
         </section>

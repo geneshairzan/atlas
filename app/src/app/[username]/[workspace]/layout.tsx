@@ -6,6 +6,7 @@ import { SearchBox } from "@/components/reader/SearchBox";
 import { ThemeToggle } from "@/components/reader/ThemeToggle";
 import { pendingChangesetCount } from "@/components/reader/data";
 import { AtlasBrand } from "@/components/brand/Logo";
+import { pendingReviewCount } from "@/lib/reviews";
 import "@/styles/reader.css";
 
 type Params = Promise<{ username: string; workspace: string }>;
@@ -44,7 +45,8 @@ export default async function WorkspaceLayout({ children, params }: { children: 
   const base = workspacePath(owner, ws);
   const canReview = roleAtLeast(role, "reviewer");
   const canAdmin = roleAtLeast(role, "admin");
-  const pending = canReview ? await pendingChangesetCount(workspace.id) : 0;
+  const isMember = role !== null;
+  const [pending, pendingRfcs] = canReview ? await Promise.all([pendingChangesetCount(workspace.id), pendingReviewCount(workspace.id)]) : [0, 0];
 
   return (
     <div className="dn-shell">
@@ -64,6 +66,11 @@ export default async function WorkspaceLayout({ children, params }: { children: 
             {canReview && (
               <a href={`${base}/review`} className="dn-header__link">
                 Review{pending > 0 && <span className="dn-header__count" aria-label={`${pending} pending`}>{pending}</span>}
+              </a>
+            )}
+            {isMember && (
+              <a href={`${base}/rfcs`} className="dn-header__link">
+                RFCs{pendingRfcs > 0 && <span className="dn-header__count" aria-label={`${pendingRfcs} waiting`}>{pendingRfcs}</span>}
               </a>
             )}
             {canReview && <a href={`${base}/audit`} className="dn-header__link">Audit</a>}

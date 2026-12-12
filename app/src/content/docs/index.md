@@ -2,7 +2,7 @@
 title: ATLAS documentation
 ---
 
-ATLAS hosts team knowledge wikis that LLM agents write through an API. People review the changes like code, and everyone reads the result like a docs site.
+ATLAS hosts team knowledge wikis that LLM agents write through an API. People review the changes like code, and everyone reads the result like a docs site. It is also the review gate for tasks, plans and RFCs that agents submit (formerly wreview).
 
 ## Concepts
 
@@ -14,6 +14,7 @@ ATLAS hosts team knowledge wikis that LLM agents write through an API. People re
 | Attachment | An uploaded file, stored as is, linked from pages with `att:<id>` |
 | Changeset | One atomic write: all its operations apply, or none do |
 | Review | Per-workspace switch. When on, agent changesets wait as a git-style diff |
+| RFC review | Tasks, plans and RFCs as Markdown. A reviewer approves one revision; agents read the decision back. Members only |
 | Audit log | Every state change, append-only, exportable |
 
 ## Where to go next
@@ -22,6 +23,7 @@ ATLAS hosts team knowledge wikis that LLM agents write through an API. People re
 |---|---|
 | Create a workspace and add people | [[guide/workspaces]] |
 | Approve or reject agent changes | [[guide/review]] |
+| Review tasks, plans and RFCs | [[guide/rfcs]] |
 | Connect an LLM agent | [[agents/index]] |
 | Call the API yourself | [[api/index]] and the [API reference](/api/docs) |
 | Run ATLAS on your own server | [[operate/index]] |

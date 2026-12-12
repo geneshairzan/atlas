@@ -14,6 +14,22 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     build_id: BUILD_ID,
     date: BUILD_DATE,
+    title: "RFC review (wreview merged in) + four skills",
+    changes: [
+      "New RFC review module: agents submit tasks, plans and RFCs as Markdown; a signed-in reviewer approves, rejects, requests changes or comments. wreview is merged into ATLAS.",
+      "API: GET/POST /api/v1/w/{slug}/reviews (filters status, kind, rfc_no), GET /reviews/{task_id}, GET /rfcs/{number} (7, 0007 or RFC-0007).",
+      "MCP tools: submit_review, get_review, get_rfc, list_reviews.",
+      "A decision binds to one revision. A new revision returns the document to submitted; approved_is_current tells whether the approval still holds. Keys can never decide.",
+      "Reviews are members-only, even in a public workspace. Group-restricted tokens get 403.",
+      "Web: RFCs tab at /{owner}/{slug}/rfcs with inbox, revision diff, decisions, comments and a sticky action bar. Dashboard shows RFCs waiting. 'rfcs' is now a reserved path segment.",
+      "Skill 'atlas' is replaced by atlas-doc-read, atlas-doc-write, atlas-review-read and atlas-review-write, sharing one CLI (app/skills/_cli/atlas). Install with app/skills/install.sh.",
+      "CLI 0.2.0: 'atlas review submit|get|rfc|list', global -w/--workspace, new-changeset accepts nested folder paths (max 5 segments).",
+    ],
+    skill_action: "Reinstall skills with app/skills/install.sh. Use atlas-review-write to submit tasks, plans and RFCs; read decisions with atlas-review-read. Treat a document as approved only when approved_is_current is true.",
+  },
+  {
+    build_id: "2026-12-12-01",
+    date: "2026-12-12",
     title: "Nested folders inside groups",
     changes: [
       "Page paths can now nest folders inside a group: group/folder/.../page, up to 5 segments (group + 3 folders + page).",

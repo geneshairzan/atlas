@@ -219,6 +219,40 @@ curl -s -H "Authorization: Bearer $TOKEN" $ATLAS/changesets/42
 - **Review off**: changesets apply at once. Turning review off leaves existing pending changesets to be decided.
 - Decisions are made in the web UI (session), not with an agent token.
 
+## 7a. RFC review
+
+Tasks, plans and RFCs for a human decision (merged from wreview). Members only, even in a public workspace (anonymous gets 404). Group-restricted tokens get 403. Keys can submit and read; only a signed-in reviewer decides, in the web app.
+
+### POST `/reviews`
+
+Body `{task_id, content, kind?, rfc_no?}`.
+
+| Field | Rule |
+|---|---|
+| `task_id` | `[A-Za-z0-9._:-]`, max 128. Same id = whole document replaced as a new revision |
+| `kind` | `task` (default) or `rfc`. Cannot change |
+| `rfc_no` | Tasks only (reference). For `rfc` the server allocates it; sending one is 400 |
+| `content` | Markdown, max 1 MiB. Identical content = no new revision |
+
+Returns the Review (without `content`) plus `revision_created`. `201` new, `200` updated or unchanged, `409` concurrent write (retry).
+
+### GET `/reviews?status=&kind=&rfc_no=`
+
+List, newest first, max 200. `rfc_no` returns the RFC and the tasks that reference it.
+
+### GET `/reviews/{task_id}` and `/rfcs/{number}`
+
+One Review with `content`. `{number}` accepts `7`, `0007` or `RFC-0007`. `?history=1` adds every decision.
+
+| Field | Meaning |
+|---|---|
+| `status` | `submitted`, `changes_requested`, `approved`, `rejected` |
+| `current_revision`, `approved_revision` | Latest; last approved |
+| `approved_is_current` | `true` only when the latest revision is the approved one |
+| `decision` | Latest `{revision, status, reason, reviewer, at}` |
+| `comments` | `[{id, revision, body, author, resolved, at}]` |
+| `url` | Review page path |
+
 ## 8. Audit log
 
 ### GET `/audit`
@@ -240,4 +274,4 @@ curl -s -H "Authorization: Bearer $TOKEN" -o audit.csv "$ATLAS/audit?format=csv&
 
 ## 9. CLI
 
-The agent skill ships `app/skills/atlas/dn`, a stdlib Python client for every route above. `atlas --help` lists commands.
+The agent skills share `app/skills/_cli/atlas`, a stdlib Python client for every route above. `atlas --help` lists commands; `atlas review --help` lists the RFC review commands; `-w <slug>` overrides the workspace.

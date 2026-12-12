@@ -15,6 +15,8 @@ import { canSeeGroup, canSeePath, hasGroupScope } from "@/app/api/v1/_lib/http";
 import { getWorkspaceTree } from "@/lib/tree";
 import { getBuildInfo } from "@/lib/changelog";
 import { BUILD_ID } from "@/lib/build";
+import { reviewAuth } from "@/app/api/v1/_lib/reviews";
+import { listReviews, loadReview, REVIEW_STATUSES, reviewJson, reviewListJson, submitReview } from "@/lib/reviews";
 
 type ToolDef = {
   name: string;
@@ -30,6 +32,10 @@ const TOOLS: ToolDef[] = [
   { name: "get_page", description: "Read a page by path.", inputSchema: { type: "object", properties: { slug: { type: "string" }, path: { type: "string" } }, required: ["slug", "path"], additionalProperties: false } },
   { name: "search_pages", description: "Search pages in a workspace.", inputSchema: { type: "object", properties: { slug: { type: "string" }, q: { type: "string" }, limit: { type: "number" } }, required: ["slug", "q"], additionalProperties: false } },
   { name: "submit_changeset", description: "Submit an ATLAS changeset.", inputSchema: { type: "object", properties: { slug: { type: "string" }, message: { type: "string" }, ops: { type: "array" }, idempotency_key: { type: "string" } }, required: ["slug", "message", "ops"], additionalProperties: false } },
+  { name: "submit_review", description: "Submit or revise a task, plan or RFC (Markdown) for human review. Same task_id replaces the whole document as a new revision. Agents can never approve.", inputSchema: { type: "object", properties: { slug: { type: "string" }, task_id: { type: "string" }, content: { type: "string" }, kind: { type: "string", enum: ["task", "rfc"] }, rfc_no: { type: "number" } }, required: ["slug", "task_id", "content"], additionalProperties: false } },
+  { name: "get_review", description: "Read a task, plan or RFC by task_id: status, approved_is_current, decision, comments, content.", inputSchema: { type: "object", properties: { slug: { type: "string" }, task_id: { type: "string" } }, required: ["slug", "task_id"], additionalProperties: false } },
+  { name: "get_rfc", description: "Read an RFC by number (7 or RFC-0007).", inputSchema: { type: "object", properties: { slug: { type: "string" }, rfc_no: { type: ["number", "string"] } }, required: ["slug", "rfc_no"], additionalProperties: false } },
+  { name: "list_reviews", description: "List tasks, plans and RFCs, newest first. Optional status and kind filters.", inputSchema: { type: "object", properties: { slug: { type: "string" }, status: { type: "string", enum: ["submitted", "changes_requested", "approved", "rejected"] }, kind: { type: "string", enum: ["task", "rfc"] } }, required: ["slug"], additionalProperties: false } },
 ];
 
 async function listWorkspaces(req: Request) {
@@ -135,6 +141,35 @@ async function callTool(req: Request, name: string, args: Record<string, unknown
       const { getWorkspaceOwnerUsername, workspacePath } = await import("@/lib/workspace-owner");
       const owner = await getWorkspaceOwnerUsername(auth.workspace);
       return { changeset_number: result.changeset.number, status: result.changeset.status, build_id: BUILD_ID, revisions: result.revisions, review_url: result.changeset.status === "pending" ? `${workspacePath(owner, auth.workspace.slug)}/review/${result.changeset.number}` : null };
+    }
+    case "submit_review": {
+      const { auth, url } = await reviewAuth(req, String(args.slug), "write");
+      const r = await submitReview(auth.workspace, auth.actor, { task_id: args.task_id, content: args.content, kind: args.kind, rfc_no: args.rfc_no }, requestMetaFrom(req));
+      const v = (await loadReview(auth.workspace.id, { id: r.doc.id }))!;
+      return { ...reviewJson(v, url(r.doc.taskId), { content: false }), revision_created: r.revisionCreated };
+    }
+    case "get_review": {
+      const { auth, url } = await reviewAuth(req, String(args.slug), "read");
+      const v = await loadReview(auth.workspace.id, { taskId: String(args.task_id) });
+      if (!v) throw new ApiError(404, "not_found", "Document not found");
+      return reviewJson(v, url(v.doc.taskId));
+    }
+    case "get_rfc": {
+      const n = Number(String(args.rfc_no).replace(/^rfc-/i, ""));
+      if (!Number.isInteger(n) || n < 1) throw new ApiError(400, "invalid", "rfc_no must be a positive integer");
+      const { auth, url } = await reviewAuth(req, String(args.slug), "read");
+      const v = await loadReview(auth.workspace.id, { rfcNo: n });
+      if (!v) throw new ApiError(404, "not_found", "RFC not found");
+      return reviewJson(v, url(v.doc.taskId));
+    }
+    case "list_reviews": {
+      const { auth, url } = await reviewAuth(req, String(args.slug), "read");
+      const status = args.status ? String(args.status) : undefined;
+      const kind = args.kind ? String(args.kind) : undefined;
+      if (status && !REVIEW_STATUSES.includes(status as never)) throw new ApiError(400, "invalid", `status must be one of ${REVIEW_STATUSES.join(", ")}`);
+      if (kind && kind !== "task" && kind !== "rfc") throw new ApiError(400, "invalid", "kind must be task or rfc");
+      const rows = await listReviews(auth.workspace.id, { status: status as never, kind: kind as never });
+      return { reviews: rows.map((r) => reviewListJson(r, url(r.doc.taskId))) };
     }
     default:
       throw new ApiError(400, "invalid_tool", `Unknown tool: ${name}`);

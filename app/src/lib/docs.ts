@@ -15,7 +15,7 @@ type Section = { slug: string; name: string; pages: Entry[] };
 
 const ROOT = process.cwd();
 const C = (f: string) => path.join(ROOT, "src/content/docs", f);
-const SKILL = (f: string) => path.join(ROOT, "skills/atlas/reference", f);
+const SKILL = (f: string) => path.join(ROOT, "skills", f);
 
 const HOME: Entry = { path: "index", file: C("index.md") };
 const SECTIONS: Section[] = [
@@ -27,6 +27,7 @@ const SECTIONS: Section[] = [
       { path: "guide/workspaces", file: C("guide/workspaces.md") },
       { path: "guide/reading", file: C("guide/reading.md") },
       { path: "guide/review", file: C("guide/review.md") },
+      { path: "guide/rfcs", file: C("guide/rfcs.md") },
       { path: "guide/audit", file: C("guide/audit.md") },
     ],
   },
@@ -36,7 +37,7 @@ const SECTIONS: Section[] = [
     pages: [
       { path: "agents/index", file: C("agents/index.md") },
       { path: "agents/wiki-pattern", file: C("agents/wiki-pattern.md") },
-      { path: "agents/page-conventions", file: SKILL("page-conventions.md") },
+      { path: "agents/page-conventions", file: SKILL("atlas-doc-write/reference/page-conventions.md") },
     ],
   },
   {
@@ -44,7 +45,7 @@ const SECTIONS: Section[] = [
     name: "API",
     pages: [
       { path: "api/index", file: C("api/index.md") },
-      { path: "api/agent-reference", file: SKILL("api.md") },
+      { path: "api/agent-reference", file: SKILL("_cli/reference/api.md") },
     ],
   },
   { slug: "operate", name: "Operate", pages: [{ path: "operate/index", file: C("operate/index.md") }] },

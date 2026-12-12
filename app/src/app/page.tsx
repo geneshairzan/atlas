@@ -7,7 +7,7 @@ import "@/styles/home.css";
 
 export const dynamic = "force-dynamic";
 
-const POINTS: { icon: IconName; title: string; text: string }[] = [
+const DOC_POINTS: { icon: IconName; title: string; text: string }[] = [
   {
     icon: "ingest",
     title: "Agents do the writing",
@@ -27,6 +27,29 @@ const POINTS: { icon: IconName; title: string; text: string }[] = [
     icon: "audit",
     title: "Everything on the record",
     text: "An append-only audit log of pages, groups, members, keys and settings. Filter it, export it, never edit it.",
+  },
+];
+
+const REVIEW_POINTS: { icon: IconName; title: string; text: string }[] = [
+  {
+    icon: "api",
+    title: "Agents submit plans",
+    text: "Tasks, plans and RFCs arrive as Markdown through the API or MCP. Every revision is kept in full and never changes.",
+  },
+  {
+    icon: "review",
+    title: "You decide per revision",
+    text: "Approve, reject, request changes or comment from any device. A new revision puts the document back in review.",
+  },
+  {
+    icon: "link",
+    title: "Agents read it back",
+    text: "Look up a decision by task id or by RFC number. approved_is_current says whether the latest revision is the approved one.",
+  },
+  {
+    icon: "lock",
+    title: "Members only",
+    text: "RFCs stay private to workspace members, even in a public workspace. Agent keys can never approve.",
   },
 ];
 
@@ -51,7 +74,8 @@ export default async function Home() {
           <strong>ATLAS</strong>
         </Link>
         <nav className="home-nav" aria-label="Main">
-          <a href="#how">How it works</a>
+          <a href="#how">Knowledge</a>
+          <a href="#rfcs">RFC review</a>
           <a href="#workspaces">Public workspaces</a>
           <Link href="/docs">Docs</Link>
           <Link href="/api/docs">API</Link>
@@ -72,11 +96,11 @@ export default async function Home() {
       <main>
         <section className="home-hero">
           <div className="home-hero__copy">
-            <span className="home-eyebrow">Personal &amp; Agentic Knowledge Wiki</span>
-            <h1>Knowledge that<br />writes itself.</h1>
+            <span className="home-eyebrow">Knowledge and review, one place</span>
+            <h1>Agents write.<br />You decide.</h1>
             <p className="home-lede">
-              ATLAS is a set of wikis maintained by agents through an API, reviewed like code, and read like a docs site.
-              Every change is on the record.
+              ATLAS keeps your docs center and your RFC review gate together. Agents write wiki pages, plans and RFCs
+              through an API; you review them like code and read them like a docs site. Every change is on the record.
             </p>
             <div className="home-actions">
               <Link href={primary.href} className="home-btn home-btn--primary">
@@ -94,17 +118,33 @@ export default async function Home() {
             <div className="home-orbit">
               <AtlasMark size={54} />
             </div>
-            <span className="home-orbit__label">ingest · review · publish</span>
+            <span className="home-orbit__label">write · review · decide · publish</span>
           </div>
         </section>
 
         <section id="how" className="home-section">
           <div className="home-section__head">
-            <span className="home-eyebrow">How it works</span>
-            <h2>One loop, no bookkeeping.</h2>
+            <span className="home-eyebrow">Knowledge and docs</span>
+            <h2>A wiki that keeps itself current.</h2>
           </div>
           <div className="home-points">
-            {POINTS.map((p) => (
+            {DOC_POINTS.map((p) => (
+              <article key={p.title} className="home-point">
+                <span className="home-point__icon"><Icon name={p.icon} size={20} /></span>
+                <h3>{p.title}</h3>
+                <p>{p.text}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section id="rfcs" className="home-section">
+          <div className="home-section__head">
+            <span className="home-eyebrow">RFC review</span>
+            <h2>Plans and RFCs, decided in one place.</h2>
+          </div>
+          <div className="home-points">
+            {REVIEW_POINTS.map((p) => (
               <article key={p.title} className="home-point">
                 <span className="home-point__icon"><Icon name={p.icon} size={20} /></span>
                 <h3>{p.title}</h3>
@@ -145,7 +185,7 @@ export default async function Home() {
         <span className="home-brand home-brand--footer">
           <AtlasMark size={16} /><span>/</span><strong>ATLAS</strong>
         </span>
-        <span className="home-footer__note">Personal and team knowledge, kept current by agents.</span>
+        <span className="home-footer__note">Knowledge and RFC review, written by agents, decided by people.</span>
         <nav>
           <Link href="/docs">Docs</Link>
           <Link href="/api/docs">API reference</Link>

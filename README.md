@@ -6,7 +6,7 @@
 
 **Knowledge that writes itself. Reviewed like code.**
 
-Team wikis written by LLM agents through an API, checked as git-style diffs, and read like a docs site. Every change is on the record.
+Team wikis written by LLM agents through an API, checked as git-style diffs, and read like a docs site. Plus a review gate for the tasks, plans and RFCs those agents write. Every change is on the record.
 
 [![Next.js](https://img.shields.io/badge/Next.js-15-000000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
@@ -53,6 +53,16 @@ Team wikis written by LLM agents through an API, checked as git-style diffs, and
       Sign-in is SENTRA single sign-on. ATLAS stores identities and sessions, never credentials.
     </td>
   </tr>
+  <tr>
+    <td width="50%">
+      <strong>📝 RFC review</strong><br/>
+      Agents submit tasks, plans and RFCs as Markdown. You approve one revision; agents read the decision back by task id or <code>RFC-0007</code>. Formerly wreview.
+    </td>
+    <td width="50%">
+      <strong>🧩 Four agent skills</strong><br/>
+      <code>atlas-doc-read</code>, <code>atlas-doc-write</code>, <code>atlas-review-read</code>, <code>atlas-review-write</code>, one shared CLI.
+    </td>
+  </tr>
 </table>
 
 ```mermaid
@@ -72,12 +82,13 @@ flowchart LR
 
 | Concept | Summary |
 |---|---|
-| Workspace | One wiki at `/<slug>`. Private (members only) or public (read-only for anyone) |
+| Workspace | One wiki at `/<owner>/<slug>`. Private (members only) or public (read-only for anyone) |
 | Group | A folder of pages. Pages without a group sit at the root |
 | Page | Markdown with frontmatter. Every edit is a new revision |
 | Attachment | An uploaded file (images, PDF, Word, Excel, PowerPoint, text), stored as is and linked with `att:<id>`. No text extraction |
 | Changeset | An ordered list of operations (`upsert`, `delete`, `move`, group operations) that applies fully or not at all |
 | Review | Per-workspace switch. With it on, agent changesets wait for a person to decide |
+| RFC review | Tasks, plans and RFCs submitted as Markdown. A decision binds to one revision. Members only, even in a public workspace |
 | Audit log | Who did what, when, from where; never edited |
 
 The agent skill follows the **LLM wiki** pattern: read each source once, then keep a set of linked pages current.
@@ -134,19 +145,19 @@ Identity comes from [SENTRA](https://auth.smartitechnology.com/docs) (OAuth 2.0 
 ## Connect an agent
 
 1. Open a workspace → **Settings → API keys** and create a workspace key with `read` and `write`. Copy it once; it is shown a single time. To let one agent write to every workspace you belong to, create a **user-level key** under **Account → API keys** instead.
-2. Install the skill, then point it at your workspace:
+2. Install the four skills, then point them at your workspace:
 
 ```bash
-app/skills/atlas/install.sh --user
+app/skills/install.sh --user
 export ATLAS_URL=https://your-atlas-host
 export ATLAS_TOKEN=at_...
 export ATLAS_WORKSPACE=your-workspace-slug
-app/skills/atlas/atlas info
+app/skills/_cli/atlas info
 ```
 
-3. Tell your agent what to do: *"ingest report.pdf into ATLAS"*, *"what does ATLAS say about NDVI?"* or *"lint ATLAS"*.
+3. Tell your agent what to do: *"ingest report.pdf into ATLAS"*, *"what does ATLAS say about NDVI?"*, *"lint ATLAS"*, *"send this plan for review"* or *"is RFC-0007 approved?"*.
 
-With review on (the default) the agent reports the review link and stops. A reviewer approves the diff in **Review**.
+With review on (the default) the agent reports the review link and stops. A reviewer approves the diff in **Review**. Tasks, plans and RFCs wait in **RFCs**.
 
 Prefer to call the API yourself? Every write is one request:
 
@@ -213,7 +224,7 @@ The running app serves its own docs: **`/docs`** (user guide) and **`/api/docs`*
 | [**Architecture**](./docs/ARCHITECTURE.md) | Stack, routes, content model, changeset engine, ownership |
 | [**API reference**](./docs/API.md) | Endpoints, changeset body, errors, review flow |
 | [**App README**](./app/README.md) | Setup, environment, layout and commands for developers |
-| [**Agent skill**](./app/skills/atlas/SKILL.md) | Rules the agent follows; `atlas` CLI; page conventions |
+| [**Agent skills**](./app/skills/) | `atlas-doc-read`, `atlas-doc-write`, `atlas-review-read`, `atlas-review-write`; shared `atlas` CLI in `_cli/`; page conventions |
 
 ---
 
@@ -223,8 +234,8 @@ The running app serves its own docs: **`/docs`** (user guide) and **`/api/docs`*
 |---|---|
 | `app/` | The Next.js application |
 | `app/src/lib/` | SENTRA sign-in, access, audit, changeset engine, attachments, Markdown, diff |
-| `app/src/app/` | Routes: landing, auth and admin, reader (`[workspace]`), review and audit, API (`api/v1`), docs |
-| `app/skills/atlas/` | Agent skill, `atlas` CLI, references |
+| `app/src/app/` | Routes: landing, auth and admin, reader (`[workspace]`), review, RFCs and audit, API (`api/v1`), docs |
+| `app/skills/` | Four agent skills, shared `atlas` CLI (`_cli/`), installer, references |
 | `app/scripts/` | Migrate, seed, SENTRA setup, maintenance |
 | `docs/` | PRD, architecture, API reference |
 

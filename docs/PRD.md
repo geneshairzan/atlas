@@ -161,6 +161,21 @@ Operations: `upsert` (create or replace page), `delete`, `move`, `group.create`,
 | REV-9 | Turning review off with pending changesets open: they stay pending and can still be decided; new ones apply immediately |
 | REV-10 | Review queue page: pending, approved, rejected, filter by group |
 
+### 5.6a RFC review (merged from wreview)
+
+wreview, a separate review gate for agent-written tasks, plans and RFCs, is merged into ATLAS. Each workspace is one project.
+
+| ID | Requirement |
+|---|---|
+| RFC-1 | Agents create or update a document by `{task_id, content, kind?, rfc_no?}`. Same `task_id` = new immutable revision; identical content = no change |
+| RFC-2 | Kind `task` or `rfc` (a plan is an rfc). The server allocates `RFC-0001`, `RFC-0002`, … per workspace; a task may reference one. Lookup by number |
+| RFC-3 | A reviewer approves, rejects or requests changes on one revision. A newer revision returns the document to `submitted`; `approved_is_current` tells agents whether the approval holds |
+| RFC-4 | Keys can never decide. Only signed-in reviewers, from the web app |
+| RFC-5 | Agent reads return status, decision with reason, unresolved comments and content |
+| RFC-6 | Members only, even in a public workspace. Group-restricted keys are refused |
+| RFC-7 | Self-approval: blocked only when the reviewer submitted the revision through their own session. Key-submitted revisions (including the reviewer's own user-level key) count as agent work |
+| RFC-8 | Every submit, decision and comment is audited |
+
 ### 5.7 Audit log
 
 See Section 9.
@@ -182,7 +197,16 @@ See Section 9.
 
 ## 6. Agent skill (deliverable)
 
-A skill, `ATLAS`, shipped in this repo (`app/skills/atlas/`) and installable into any agent tool that reads skills.
+Four skills, shipped in this repo (`app/skills/`) and installable into any agent tool that reads skills with `app/skills/install.sh`. They share one CLI, `app/skills/_cli/atlas`.
+
+| Skill | Scope |
+|---|---|
+| `atlas-doc-read` | Query with citations, recent changes, lint report. Never writes |
+| `atlas-doc-write` | Ingest, write pages, file answers back, apply lint fixes |
+| `atlas-review-read` | Status, decision and comments of a task, plan or RFC; RFC lookup by number |
+| `atlas-review-write` | Submit or revise a task, plan or RFC. Never approves |
+
+The wiki workflow below applies to the two `doc` skills.
 
 | Item | Content |
 |---|---|
@@ -193,7 +217,7 @@ A skill, `ATLAS`, shipped in this repo (`app/skills/atlas/`) and installable int
 | Lint | Find contradictions, stale claims, orphans, missing pages, broken links, data gaps. Propose fixes as a changeset |
 | Rules | Never edit sources. Always send `base_revision`. On 409, re-read and re-apply. If result is `pending`, tell the user and stop (do not retry or split to dodge review) |
 | Format rules | Frontmatter fields, wikilink style, page naming, group usage (documented in the workspace schema page and the skill) |
-| Scope | Skill covers write and the wiki-LLM workflow. A read-only variant is included for query |
+| Scope | Read and write are separate skills, so a read task can never write |
 
 ## 7. Data model (high level)
 

@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "ATLAS", template: "%s · ATLAS" },
-  description: "Personal and team knowledge workspaces, written by agents and reviewed like code.",
+  description: "Knowledge workspaces and RFC review in one place: written by agents, reviewed like code.",
 };
 
 // Theme: data-theme="light" | "dark" on <html>. ATLAS is dark by default.

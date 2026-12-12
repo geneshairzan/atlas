@@ -1,13 +1,13 @@
 # ATLAS
 
-Multi-workspace knowledge system. Each workspace is a wiki written and maintained by an LLM agent through the API. People read, review and administer.
+Multi-workspace knowledge system. Each workspace is a wiki written and maintained by an LLM agent through the API. People read, review and administer. Each workspace also holds RFC review: tasks, plans and RFCs agents submit for a human decision (formerly wreview).
 
 | | |
 |---|---|
 | Product spec | [`../docs/PRD.md`](../docs/PRD.md) |
 | Architecture and module contract | [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) |
 | API reference | [`../docs/API.md`](../docs/API.md) |
-| Agent skill | [`skills/atlas/`](skills/atlas/SKILL.md) |
+| Agent skills | [`skills/`](skills/): `atlas-doc-read`, `atlas-doc-write`, `atlas-review-read`, `atlas-review-write`, CLI in `skills/_cli/atlas` |
 | Dev URL | http://localhost:3100 |
 
 ## How it works
@@ -20,6 +20,7 @@ Multi-workspace knowledge system. Each workspace is a wiki written and maintaine
 | Attachment | Uploaded file, stored as is, linked with `att:<id>` |
 | Changeset | One atomic write by an agent. Applied at once, or pending review |
 | Review | Per-workspace toggle. Git-style diff; approve, reject or request changes |
+| RFC review | `/{owner}/{slug}/rfcs`. Markdown tasks, plans and RFCs; decisions bind to a revision; members only. Code: `src/lib/reviews.ts` |
 | Audit log | Every state change, append-only |
 
 ## Sign-in
@@ -76,9 +77,9 @@ Migrations run at container start (`docker-entrypoint.sh`).
 ## Connect an agent
 
 1. In the workspace: Settings, API tokens → create a token with `read` and `write`.
-2. Install the skill: `skills/atlas/install.sh --user` (or `--project <dir>`).
+2. Install the skills: `skills/install.sh --user` (or `--project <dir>`).
 3. Set `ATLAS_URL=http://localhost:3100`, `ATLAS_TOKEN=at_…`, `ATLAS_WORKSPACE=<slug>`.
-4. Check: `skills/atlas/atlas info`.
+4. Check: `skills/_cli/atlas info`.
 5. Install the default `schema` page from `src/lib/templates/schema-page.md` (the skill offers this on first run).
 
 ## Layout
@@ -89,7 +90,7 @@ Migrations run at container start (`docker-entrypoint.sh`).
 | `src/lib/` | SENTRA sign-in, access, audit, changeset engine, attachments, markdown, diff |
 | `src/app/` | Routes: home and auth, user dashboard (`[username]`), admin, reader (`w/[workspace]`), review and audit (`w/[workspace]/_/…`), API (`api/v1`), docs |
 | `src/styles/` | Feature CSS (reader, diff, admin) |
-| `skills/atlas/` | Agent skill, `atlas` CLI, references |
+| `skills/` | Four agent skills, shared `atlas` CLI (`_cli/`), installer, references |
 | `scripts/` | Migrate, seed, SENTRA setup, maintenance |
 | `storage/` | Attachment files (git-ignored) |
 | `tests/` | vitest |

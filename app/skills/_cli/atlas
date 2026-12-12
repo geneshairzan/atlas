@@ -21,7 +21,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 
 # ---------------------------------------------------------------- config
@@ -102,6 +102,8 @@ class Client:
             payload = parse_body(e.read())
             if e.code in allow:
                 return e.code, payload
+            if e.code == 409 and "/reviews" in url:
+                die(3, "conflict", http_message(409, payload) + " Retry the same command.", payload)
             if e.code == 409:
                 die(3, "conflict",
                     "Conflict (409): a page changed since you read it, or the path already exists. "
@@ -307,8 +309,8 @@ def cmd_new_changeset(c: Client, a) -> None:
         ops.append({"op": "group.create", "group": slug, "name": name})
     for f in sorted(root.rglob("*.md")):
         rel = f.relative_to(root).with_suffix("").as_posix()
-        if rel.count("/") > 1:
-            die(1, "usage", f"{rel}: page paths are 'page' or 'group/page' (max one folder).")
+        if rel.count("/") > 4:
+            die(1, "usage", f"{rel}: page paths are 'page', 'group/page' or 'group/folder/.../page' (max 5 segments).")
         ops.append({"op": "upsert", "path": rel, "content": f.read_text(),
                     "base_revision": bases[rel] if rel in bases else current_revision(c, rel)})
     for p in a.delete or []:
@@ -325,6 +327,47 @@ def cmd_new_changeset(c: Client, a) -> None:
         out(payload)
 
 
+# ---------------------------------------------------------------- review (tasks, plans, RFCs)
+
+def with_abs_url(c: Client, res):
+    if isinstance(res, dict) and isinstance(res.get("url"), str) and res["url"].startswith("/"):
+        res["url"] = c.base + res["url"]
+    return res
+
+
+def cmd_review_submit(c: Client, a) -> None:
+    try:
+        content = sys.stdin.read() if a.file == "-" else Path(a.file).read_text()
+    except OSError as e:
+        die(1, "usage", f"Cannot read {a.file}: {e}")
+    body = {"task_id": a.task_id, "content": content, "kind": a.kind}
+    if a.rfc is not None:
+        body["rfc_no"] = a.rfc
+    _, res = c.post_json("/reviews", body)
+    out(with_abs_url(c, res))
+
+
+def cmd_review_get(c: Client, a) -> None:
+    _, res = c.get(f"/reviews/{urllib.parse.quote(a.task_id, safe='')}", {"history": "1" if a.history else None})
+    if a.no_content and isinstance(res, dict):
+        res.pop("content", None)
+    out(with_abs_url(c, res))
+
+
+def cmd_review_rfc(c: Client, a) -> None:
+    _, res = c.get(f"/rfcs/{urllib.parse.quote(a.number, safe='')}", {"history": "1" if a.history else None})
+    if a.no_content and isinstance(res, dict):
+        res.pop("content", None)
+    out(with_abs_url(c, res))
+
+
+def cmd_review_list(c: Client, a) -> None:
+    _, res = c.get("/reviews", {"status": a.status, "kind": a.kind, "rfc_no": a.rfc})
+    for r in (res or {}).get("reviews", []):
+        with_abs_url(c, r)
+    out(res)
+
+
 # ---------------------------------------------------------------- main
 
 def main() -> None:
@@ -332,6 +375,7 @@ def main() -> None:
                                 epilog="Config: ATLAS_URL, ATLAS_TOKEN, ATLAS_WORKSPACE or .atlas.json. "
                                        "Exit codes: 1 usage/config, 2 HTTP error, 3 conflict, 4 network.")
     p.add_argument("--version", action="version", version=f"atlas {VERSION}")
+    p.add_argument("-w", "--workspace", help="workspace slug (overrides ATLAS_WORKSPACE)")
     sub = p.add_subparsers(dest="cmd", required=True, metavar="command")
 
     sub.add_parser("info", help="workspace info (review on/off, schema and index revisions)").set_defaults(fn=cmd_info)
@@ -385,8 +429,33 @@ def main() -> None:
     s.add_argument("--submit", action="store_true", help="submit instead of printing")
     s.set_defaults(fn=cmd_new_changeset)
 
+    rv = sub.add_parser("review", help="tasks, plans and RFCs for human review").add_subparsers(dest="rcmd", required=True, metavar="action")
+    s = rv.add_parser("submit", help="submit or revise a document (whole Markdown file; '-' = stdin)")
+    s.add_argument("task_id", help="your stable id, [A-Za-z0-9._:-], max 128")
+    s.add_argument("file")
+    s.add_argument("--kind", choices=["task", "rfc"], default="task", help="a plan is an rfc; cannot change later")
+    s.add_argument("--rfc", type=int, help="tasks only: RFC number this task belongs to")
+    s.set_defaults(fn=cmd_review_submit)
+    s = rv.add_parser("get", help="status, decision, comments and content by task_id")
+    s.add_argument("task_id")
+    s.add_argument("--history", action="store_true", help="include every decision")
+    s.add_argument("--no-content", action="store_true", help="omit the Markdown body")
+    s.set_defaults(fn=cmd_review_get)
+    s = rv.add_parser("rfc", help="look up an RFC by number (7 or RFC-0007)")
+    s.add_argument("number")
+    s.add_argument("--history", action="store_true")
+    s.add_argument("--no-content", action="store_true")
+    s.set_defaults(fn=cmd_review_rfc)
+    s = rv.add_parser("list", help="list documents, newest first")
+    s.add_argument("--status", choices=["submitted", "changes_requested", "approved", "rejected"])
+    s.add_argument("--kind", choices=["task", "rfc"])
+    s.add_argument("--rfc", type=int, help="the RFC with this number and the tasks that reference it")
+    s.set_defaults(fn=cmd_review_list)
+
     a = p.parse_args()
     cfg = load_config()
+    if a.workspace:
+        cfg["workspace"] = a.workspace
     if a.cmd == "build":
         if not cfg.get("url"):
             die(1, "config", "Missing config: ATLAS_URL. Set env var or create .atlas.json.")

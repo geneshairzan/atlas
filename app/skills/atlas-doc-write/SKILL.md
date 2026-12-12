@@ -1,17 +1,18 @@
 ---
-name: ATLAS
-description: Read and write a ATLAS workspace through its API, as an LLM-maintained wiki. Ingest or digest a source file into ATLAS, write or update pages, answer questions from a ATLAS workspace with citations, file an answer back as a page, or lint a workspace (orphans, broken links, contradictions, stale claims). Use when the user says ingest/digest/add <file> into ATLAS, write to ATLAS, what does ATLAS say about X, save this to ATLAS, or lint ATLAS.
+name: atlas-doc-write
+description: Write to an ATLAS knowledge workspace through changesets. Ingest or digest a source file into ATLAS, create or update wiki pages, file an answer back as a page, or apply lint fixes. Use when the user says ingest/digest/add <file> into ATLAS, write to ATLAS, save this to ATLAS, or apply the lint fixes. To answer questions or run a lint report, use atlas-doc-read. For tasks, plans and RFCs that need a human decision, use atlas-review-write.
 ---
 
-# ATLAS
+
+# atlas-doc-write
 
 ATLAS hosts one LLM-maintained wiki per workspace. All writes go through the API as **changesets**. The workspace may require human review before a changeset goes live.
 
 ## Setup (every run)
 
 - `ATLAS="<this skill's base directory>/atlas"`. Python 3 stdlib only. `$ATLAS --help` lists commands.
-- Config: `ATLAS_URL`, `ATLAS_TOKEN`, `ATLAS_WORKSPACE` env vars, or `.atlas.json` (`{"url","token","workspace"}`) in the working directory or a parent. Missing config: ask the user; never guess a token.
-- Read `reference/page-conventions.md` before writing pages. `reference/api.md` has the endpoint list.
+- Config: `ATLAS_URL`, `ATLAS_TOKEN`, `ATLAS_WORKSPACE` env vars, or `.atlas.json` (`{"url","token","workspace"}`) in the working directory or a parent. `-w <slug>` overrides the workspace. Missing config: ask the user; never guess a token. The token needs write scope.
+- Read `reference/page-conventions.md` before writing pages. The endpoint list is in the ATLAS docs at `/docs/api/agent-reference`.
 - `STAGE` = a fresh temp directory for this run (e.g. `mktemp -d`). Never stage inside the user's project.
 
 ## Rules that never bend
@@ -54,17 +55,13 @@ ATLAS does **not** read or extract file content. You read the file yourself.
 5. **Build and submit**: `$ATLAS new-changeset $STAGE -m "ingest: <Title>" --submit`. New group needed: add `--group <slug>="<Name>"` (created before the pages). Other ops (move, group rename): build without `--submit`, edit the JSON, then `$ATLAS submit <file>`.
 6. **Report**: applied (list pages with links `{web_url}/{path}` from `atlas info`) or pending (review link, stop).
 
-## Query
+## File an answer back
 
-1. Read `index` first; pick candidate pages. `$ATLAS search` when the index is not enough.
-2. Read the pages; follow wikilinks one hop where useful.
-3. Answer with citations as links to pages (`{web_url}/{path}`). Say what the wiki does not cover.
-4. Offer to file the answer back as a page when it is a synthesis worth keeping (comparison, analysis). If yes: one changeset with the page, `index` line and `log` entry `## [YYYY-MM-DD] query | <Title>`.
+Answering questions is `atlas-doc-read`. When the user wants an answer kept as a page (comparison, analysis): one changeset with the page, its `index` line and a `log` entry `## [YYYY-MM-DD] query | <Title>`.
 
-## Lint
+## Apply lint fixes
 
-1. `$ATLAS tree`, then read pages (all for small workspaces; by group for large ones).
-2. Check:
+Finding issues is `atlas-doc-read`. Here you apply the fixes the user agreed to. Re-check each one first:
 
 | Check | How |
 |---|---|
@@ -76,8 +73,7 @@ ATLAS does **not** read or extract file content. You read the file yourself.
 | Stale claims | Older source superseded by a newer one |
 | Gaps | Terms used often with no page; questions worth researching |
 
-3. Report findings as a table (path, issue, proposed fix).
-4. On the user's go-ahead, apply fixes as **one** changeset with a `log` entry `## [YYYY-MM-DD] lint | <summary>`.
+Apply the agreed fixes as **one** changeset with a `log` entry `## [YYYY-MM-DD] lint | <summary>`.
 
 ## Exit codes of `atlas`
 

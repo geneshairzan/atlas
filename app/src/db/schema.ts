@@ -102,6 +102,7 @@ export const workspaces = pgTable("workspaces", {
   requireReview: boolean("require_review").notNull().default(true),
   allowSelfApproval: boolean("allow_self_approval").notNull().default(false),
   noindex: boolean("noindex").notNull().default(false),
+  rfcSeq: integer("rfc_seq").notNull().default(0), // last RFC number allocated in this workspace
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   deletedAt: ts("deleted_at"),
   createdAt: ts("created_at").notNull().defaultNow(),
@@ -283,6 +284,81 @@ export const auditEvents = pgTable(
   (t) => [index("audit_ws_ts_idx").on(t.workspaceId, t.ts)],
 );
 
+export const reviewKindEnum = pgEnum("review_kind", ["task", "rfc"]);
+export const reviewStatusEnum = pgEnum("review_status", ["submitted", "changes_requested", "approved", "rejected"]);
+export const reviewDecisionEnum = pgEnum("review_decision", ["approved", "changes_requested", "rejected"]);
+
+/**
+ * RFC review: a task, plan or RFC that an agent submits as Markdown for a human decision.
+ * Members only, even in a public workspace. kind "rfc" gets a per-workspace rfcNo; a task may reference one.
+ */
+export const reviewDocuments = pgTable(
+  "review_documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+    taskId: text("task_id").notNull(),
+    kind: reviewKindEnum("kind").notNull(),
+    rfcNo: integer("rfc_no"),
+    title: text("title").notNull(),
+    status: reviewStatusEnum("status").notNull().default("submitted"),
+    currentRev: integer("current_rev").notNull().default(1),
+    approvedRev: integer("approved_rev"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("review_documents_task_uq").on(t.workspaceId, t.taskId),
+    uniqueIndex("review_documents_rfc_uq").on(t.workspaceId, t.rfcNo).where(sql`${t.kind} = 'rfc'`),
+    index("review_documents_status_idx").on(t.workspaceId, t.status, t.updatedAt),
+  ],
+);
+
+/** Immutable: one full body per revision. */
+export const reviewRevisions = pgTable(
+  "review_revisions",
+  {
+    documentId: uuid("document_id").notNull().references(() => reviewDocuments.id, { onDelete: "cascade" }),
+    rev: integer("rev").notNull(),
+    content: text("content").notNull(),
+    authorType: actorTypeEnum("author_type").notNull(),
+    authorId: uuid("author_id"), // user id or token id, by authorType
+    authorLabel: text("author_label").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.documentId, t.rev] })],
+);
+
+export const reviewDecisions = pgTable(
+  "review_decisions",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    documentId: uuid("document_id").notNull().references(() => reviewDocuments.id, { onDelete: "cascade" }),
+    rev: integer("rev").notNull(),
+    status: reviewDecisionEnum("status").notNull(),
+    reason: text("reason").notNull().default(""),
+    reviewerId: uuid("reviewer_id").references(() => users.id, { onDelete: "set null" }),
+    reviewerLabel: text("reviewer_label").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("review_decisions_doc_idx").on(t.documentId, t.id)],
+);
+
+export const reviewComments = pgTable(
+  "review_comments",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    documentId: uuid("document_id").notNull().references(() => reviewDocuments.id, { onDelete: "cascade" }),
+    rev: integer("rev").notNull(),
+    body: text("body").notNull(),
+    authorId: uuid("author_id").references(() => users.id, { onDelete: "set null" }),
+    authorLabel: text("author_label").notNull(),
+    resolved: boolean("resolved").notNull().default(false),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("review_comments_doc_idx").on(t.documentId, t.id)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Workspace = typeof workspaces.$inferSelect;
 export type Role = (typeof roleEnum.enumValues)[number];
@@ -293,3 +369,4 @@ export type Changeset = typeof changesets.$inferSelect;
 export type ChangesetOp = typeof changesetOps.$inferSelect;
 export type ApiToken = typeof apiTokens.$inferSelect;
 export type Attachment = typeof attachments.$inferSelect;
+export type ReviewDocument = typeof reviewDocuments.$inferSelect;

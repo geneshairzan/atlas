@@ -6,33 +6,41 @@ type State = { error?: string; ok?: string } | undefined;
 type Action = (prev: State, form: FormData) => Promise<State>;
 
 /**
- * Approve / reject / request changes for a pending changeset.
- * Actions are server actions already bound to (slug, number).
+ * Approve / reject / request changes (and optionally comment) for a pending changeset or review document.
+ * Actions are server actions already bound to their target.
  */
 export function ReviewActions({
   approve,
   reject,
   requestChanges,
   approveDisabledReason,
+  comment,
+  approveLabel = "Approve and apply",
+  sticky = false,
 }: {
   approve: Action;
   reject: Action;
   requestChanges: Action;
   approveDisabledReason: string | null;
+  comment?: Action;
+  approveLabel?: string;
+  /** Pin to the bottom of the viewport (long documents). */
+  sticky?: boolean;
 }) {
   const [approveState, approveFn, approving] = useActionState(approve, undefined);
   const [rejectState, rejectFn, rejecting] = useActionState(reject, undefined);
   const [changesState, changesFn, requesting] = useActionState(requestChanges, undefined);
-  const [panel, setPanel] = useState<"none" | "reject" | "changes">("none");
-  const busy = approving || rejecting || requesting;
-  const state = [approveState, rejectState, changesState].find((s) => s?.error || s?.ok);
+  const [commentState, commentFn, commenting] = useActionState(comment ?? (async () => undefined), undefined);
+  const [panel, setPanel] = useState<"none" | "reject" | "changes" | "comment">("none");
+  const busy = approving || rejecting || requesting || commenting;
+  const state = [approveState, rejectState, changesState, commentState].find((s) => s?.error || s?.ok);
 
   return (
-    <div className="dn-review-actions">
+    <div className={`dn-review-actions${sticky ? " dn-review-actions--sticky" : ""}`}>
       <div className="dn-review-actions__row">
         <form action={approveFn}>
           <button className="dn-btn dn-btn--primary" disabled={busy || !!approveDisabledReason} title={approveDisabledReason ?? undefined}>
-            {approving ? "Approving…" : "Approve and apply"}
+            {approving ? "Approving…" : approveLabel}
           </button>
         </form>
         <button type="button" className="dn-btn" disabled={busy} aria-expanded={panel === "changes"} onClick={() => setPanel(panel === "changes" ? "none" : "changes")}>
@@ -41,6 +49,11 @@ export function ReviewActions({
         <button type="button" className="dn-btn dn-btn--danger" disabled={busy} aria-expanded={panel === "reject"} onClick={() => setPanel(panel === "reject" ? "none" : "reject")}>
           Reject
         </button>
+        {comment && (
+          <button type="button" className="dn-btn" disabled={busy} aria-expanded={panel === "comment"} onClick={() => setPanel(panel === "comment" ? "none" : "comment")}>
+            Comment
+          </button>
+        )}
       </div>
       {approveDisabledReason && <p className="dn-hint">{approveDisabledReason}</p>}
       {panel === "changes" && (
@@ -62,6 +75,17 @@ export function ReviewActions({
           <textarea id="dn-reject-note" name="note" className="dn-textarea" rows={3} required />
           <button className="dn-btn dn-btn--danger" disabled={busy}>
             {rejecting ? "Rejecting…" : "Reject changeset"}
+          </button>
+        </form>
+      )}
+      {panel === "comment" && (
+        <form action={commentFn} className="dn-review-actions__form">
+          <label htmlFor="dn-comment-body" className="dn-hint">
+            Comment (does not change the status; the agent reads it through the API).
+          </label>
+          <textarea id="dn-comment-body" name="body" className="dn-textarea" rows={3} required />
+          <button className="dn-btn" disabled={busy}>
+            {commenting ? "Sending…" : "Add comment"}
           </button>
         </form>
       )}

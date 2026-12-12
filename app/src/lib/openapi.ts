@@ -197,6 +197,48 @@ const base = {
           summary: { type: ["string", "null"] },
         },
       },
+      ReviewInput: {
+        type: "object",
+        required: ["task_id", "content"],
+        properties: {
+          task_id: { type: "string", pattern: "^[A-Za-z0-9._:-]{1,128}$", description: "Your stable id. Same id = whole document replaced as a new revision." },
+          content: { type: "string", maxLength: 1048576, description: "Markdown. Raw HTML is not rendered." },
+          kind: { enum: ["task", "rfc"], default: "task", description: "A plan is an rfc. Cannot change later." },
+          rfc_no: { type: "integer", minimum: 1, description: "Tasks only: reference to an RFC. RFC numbers are allocated by the server." },
+        },
+      },
+      ReviewDecision: {
+        type: "object",
+        properties: {
+          revision: { type: "integer" },
+          status: { enum: ["approved", "changes_requested", "rejected"] },
+          reason: { type: "string" },
+          reviewer: { type: "string" },
+          at: { type: "string", format: "date-time" },
+        },
+      },
+      Review: {
+        type: "object",
+        properties: {
+          id: { type: "string", format: "uuid" },
+          url: { type: "string", description: "Review page path for the human" },
+          task_id: { type: "string" },
+          kind: { enum: ["task", "rfc"] },
+          rfc_no: { type: ["integer", "null"] },
+          rfc: { type: ["string", "null"], example: "RFC-0007" },
+          title: { type: "string" },
+          status: { enum: ["submitted", "changes_requested", "approved", "rejected"] },
+          current_revision: { type: "integer" },
+          approved_revision: { type: ["integer", "null"] },
+          approved_is_current: { type: "boolean", description: "True only when the latest revision is the approved one" },
+          open_comments: { type: "integer" },
+          updated_at: { type: "string", format: "date-time" },
+          decision: { anyOf: [ref("ReviewDecision"), { type: "null" }], description: "Latest decision; compare its revision with current_revision" },
+          comments: { type: "array", items: { type: "object", properties: { id: { type: "integer" }, revision: { type: "integer" }, body: { type: "string" }, author: { type: "string" }, resolved: { type: "boolean" }, at: { type: "string", format: "date-time" } } } },
+          content: { type: "string", description: "Current revision (reads only)" },
+          revision_created: { type: "boolean", description: "Submit only: false when the content was identical" },
+        },
+      },
       AuditEvent: {
         type: "object",
         properties: {
@@ -354,6 +396,41 @@ const base = {
         parameters: [slugParam, { name: "number", in: "path", required: true, schema: { type: "integer" } }],
         security: writeSec,
         responses: { 200: ok({ type: "object", properties: { changeset: ref("Changeset"), files: { type: "array", items: ref("FileChange") } } }), 404: err("Not found") },
+      },
+    },
+    "/w/{slug}/reviews": {
+      get: {
+        summary: "List tasks, plans and RFCs submitted for review (members and keys only)",
+        description: "Members only, even in a public workspace. Group-restricted keys get 403. Newest first, max 200.",
+        parameters: [slugParam, { name: "status", in: "query", schema: { enum: ["submitted", "changes_requested", "approved", "rejected"] } }, { name: "kind", in: "query", schema: { enum: ["task", "rfc"] } }, { name: "rfc_no", in: "query", schema: { type: "integer" }, description: "The RFC and the tasks that reference it" }],
+        security: writeSec,
+        responses: { 200: ok({ type: "object", properties: { reviews: { type: "array", items: ref("Review") } } }), 404: err("Not found") },
+      },
+      post: {
+        summary: "Submit or revise a task, plan or RFC",
+        description:
+          "Upsert by task_id. A changed body becomes a new immutable revision and returns the document to submitted. " +
+          "Identical content changes nothing, so a retry is safe. Keys can never approve or reject; only a signed-in reviewer decides in the web app.",
+        parameters: [slugParam],
+        security: writeSec,
+        requestBody: { required: true, content: { "application/json": { schema: ref("ReviewInput") } } },
+        responses: { 201: ok(ref("Review"), "Created"), 200: ok(ref("Review"), "Updated or unchanged"), 400: err("Invalid input"), 403: err("Scope, group restriction or role"), 409: err("Concurrent write, retry") },
+      },
+    },
+    "/w/{slug}/reviews/{task_id}": {
+      get: {
+        summary: "Read a review: status, decision, comments and current content",
+        parameters: [slugParam, { name: "task_id", in: "path", required: true, schema: { type: "string" } }, { name: "history", in: "query", schema: { type: "boolean" }, description: "Add every decision" }],
+        security: writeSec,
+        responses: { 200: ok(ref("Review")), 404: err("Not found") },
+      },
+    },
+    "/w/{slug}/rfcs/{number}": {
+      get: {
+        summary: "Read an RFC by number",
+        parameters: [slugParam, { name: "number", in: "path", required: true, schema: { type: "string" }, description: "7, 0007 or RFC-0007" }],
+        security: writeSec,
+        responses: { 200: ok(ref("Review")), 404: err("Not found") },
       },
     },
     "/w/{slug}/audit": {

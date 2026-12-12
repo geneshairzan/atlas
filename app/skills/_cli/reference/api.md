@@ -63,3 +63,41 @@ Check `GET $ATLAS_URL/api/changelog` (or `build_id` in `info`) before writing: i
 | 409 `conflict` | `details: [{path, expected, current}]` | Re-read paths, re-apply, resubmit |
 
 Errors: `{"error": {"code", "message", "details"}}`.
+
+## RFC review (tasks, plans, RFCs)
+
+A human review gate for Markdown documents. Members only, even in a public workspace (anonymous → 404). Group-restricted tokens get 403. Keys submit and read; only a signed-in reviewer decides in the web app.
+
+| Method | Path | Scope | `atlas` | Returns |
+|---|---|---|---|---|
+| POST | `/reviews` | write | `review submit <task_id> <file.md> [--kind rfc] [--rfc N]` | Review (no `content`) + `revision_created`. 201 new, 200 updated or unchanged |
+| GET | `/reviews?status=&kind=&rfc_no=` | read | `review list [--status S] [--kind K] [--rfc N]` | `{reviews: [Review]}`, newest first, max 200. `rfc_no` = the RFC and tasks referencing it |
+| GET | `/reviews/{task_id}` | read | `review get <task_id>` | Review with `content`. `?history=1` adds `decisions` |
+| GET | `/rfcs/{number}` | read | `review rfc <n>` | Same, by RFC number (`7`, `0007` or `RFC-0007`) |
+
+Submit body: `{task_id, content, kind?, rfc_no?}`.
+
+| Field | Rule |
+|---|---|
+| `task_id` | `[A-Za-z0-9._:-]`, max 128, unique per workspace. Same id = whole document replaced as a new revision |
+| `kind` | `task` (default) or `rfc` (a plan is an rfc). Cannot change later |
+| `rfc_no` | Tasks only: reference to an RFC. RFC numbers are allocated by the server; sending one for an rfc is 400 |
+| `content` | Markdown, max 1 MiB. Identical content = no new revision (`revision_created: false`), so retries are safe |
+
+Review JSON:
+
+| Field | Meaning |
+|---|---|
+| `id`, `url` | Document id; review page path for the human |
+| `task_id`, `kind`, `rfc_no`, `rfc`, `title` | `rfc` is `RFC-0007` style; `title` is the first `# Heading` |
+| `status` | `submitted`, `changes_requested`, `approved`, `rejected` |
+| `current_revision`, `approved_revision` | Latest revision; last approved revision |
+| `approved_is_current` | `true` only when the latest revision is the approved one |
+| `decision` | Latest `{revision, status, reason, reviewer, at}` |
+| `comments`, `open_comments` | `[{id, revision, body, author, resolved, at}]`; unresolved count |
+| `content` | Current revision (reads only) |
+
+- A new revision returns the document to `submitted`, even after approval.
+- 409 `conflict` on submit = concurrent write; retry.
+
+MCP tools for the same actions: `submit_review`, `get_review`, `get_rfc`, `list_reviews`.

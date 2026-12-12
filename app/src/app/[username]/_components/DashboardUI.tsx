@@ -93,11 +93,13 @@ export function WorkspaceCard({ ws, href }: { ws: DashboardWorkspace; href: stri
         <span>{ws.pages} pages</span>
         <span>{ws.changesets} changesets</span>
         {canReview && ws.pending > 0 && <span className="dash-pill dash-pill--warn">{ws.pending} pending</span>}
+        {canReview && ws.rfcsWaiting > 0 && <span className="dash-pill dash-pill--warn">{ws.rfcsWaiting} RFC{ws.rfcsWaiting === 1 ? "" : "s"} waiting</span>}
       </div>
       <div className="dash-ws-card__foot">
         <span className="dash-muted">Updated {formatDateTime(ws.lastActivity)}</span>
         <div className="dash-ws-card__links">
           {canReview && ws.pending > 0 && <Link href={workspaceSystemUrl((ws as { owner?: string | null }).owner ?? null, ws.slug, "review")}>Review</Link>}
+          {canReview && ws.rfcsWaiting > 0 && <Link href={workspaceSystemUrl((ws as { owner?: string | null }).owner ?? null, ws.slug, "rfcs")}>RFCs</Link>}
           <Link href={base}>View workspace →</Link>
         </div>
       </div>

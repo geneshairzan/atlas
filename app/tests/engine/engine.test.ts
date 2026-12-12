@@ -141,6 +141,46 @@ describe("groups, move, delete", () => {
   });
 });
 
+describe("nested folders", () => {
+  it("creates nested pages, titles untitled folder landings, and keeps paths on group rename", async () => {
+    await submitChangeset(f.ws, f.tokenActor, {
+      message: "nest",
+      ops: [
+        { op: "group.create", group: "tech", name: "Tech" },
+        { op: "upsert", path: "tech/ai-skill/index", content: "no heading", base_revision: null },
+        { op: "upsert", path: "tech/ai-skill/sub/deep", content: "# Deep", base_revision: null },
+      ],
+    });
+    expect((await live("tech/ai-skill/index"))?.title).toBe("Ai skill");
+    await submitChangeset(f.ws, f.tokenActor, { message: "rn", ops: [{ op: "group.rename", group: "tech", new_group: "technology" }] });
+    expect(await live("technology/ai-skill/sub/deep")).not.toBeNull();
+    expect(await live("technology/ai-skill/index")).not.toBeNull();
+  });
+  it("rejects a page where a folder exists and a folder where a page exists (409)", async () => {
+    await expectApiError(
+      submitChangeset(f.ws, f.tokenActor, { message: "c1", ops: [{ op: "upsert", path: "technology/ai-skill", content: "x", base_revision: null }] }),
+      409,
+    );
+    const r = await submitChangeset(f.ws, f.tokenActor, { message: "c2", ops: [{ op: "upsert", path: "technology/leaf", content: "x", base_revision: null }] });
+    await expectApiError(
+      submitChangeset(f.ws, f.tokenActor, { message: "c3", ops: [{ op: "upsert", path: "technology/leaf/child", content: "x", base_revision: null }] }),
+      409,
+    );
+    // A page can become its own folder's landing.
+    await submitChangeset(f.ws, f.tokenActor, {
+      message: "c4",
+      ops: [{ op: "move", path: "technology/leaf", new_path: "technology/leaf/index", base_revision: r.revisions[0].revision_id }],
+    });
+    expect(await live("technology/leaf/index")).not.toBeNull();
+  });
+  it("rejects paths deeper than five segments (400)", async () => {
+    await expectApiError(
+      submitChangeset(f.ws, f.tokenActor, { message: "deep", ops: [{ op: "upsert", path: "technology/a/b/c/d/e", content: "x", base_revision: null }] }),
+      400,
+    );
+  });
+});
+
 describe("idempotency and token restrictions", () => {
   it("returns the same changeset for a repeated Idempotency-Key", async () => {
     const input = { message: "idem", ops: [{ op: "upsert" as const, path: "idem", content: "x", base_revision: null }], idempotencyKey: "key-1" };

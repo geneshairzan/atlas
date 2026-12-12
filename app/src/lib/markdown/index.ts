@@ -22,7 +22,7 @@ export { pagePathToUrl, resolveRelativeLink, extractPageLinks, extractAttachment
 
 export type RenderContext = {
   workspaceSlug: string;
-  /** Current page path ("slug" or "group/slug"); used to resolve relative links. */
+  /** Current page path ("slug", "group/slug" or nested); used to resolve relative links. */
   pagePath: string;
   /** Used to mark broken internal links. Omit to skip the check. */
   pageExists?: (path: string) => boolean;

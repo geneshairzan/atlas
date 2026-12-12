@@ -94,11 +94,11 @@ Special pages per workspace (written by the agent, like the wiki pattern):
 
 | ID | Requirement |
 |---|---|
-| READ-0 | The reader is modelled on the LOCALWIKI site (MkDocs Material): left navigation tree with sections, right table of contents that follows scroll, header search with suggestions and highlighting, light and dark toggle, back-to-top, footer previous and next, card-grid home page, admonitions, footnotes, definition lists, tables, code blocks, glossary hover tooltips, permalink anchors on headings |
+| READ-0 | The reader follows the MkDocs Material layout: left navigation tree with sections and collapsible folders, right table of contents that follows scroll, header search with suggestions and highlighting, light and dark toggle, back-to-top, footer previous and next, card-grid home page, admonitions, footnotes, definition lists, tables, code blocks, glossary hover tooltips, permalink anchors on headings |
 | READ-1 | Rendered Markdown (GFM tables, code, wikilinks `[[page]]`, frontmatter shown as metadata) |
-| READ-2 | Sidebar tree: root pages, then groups. Group index page (`index`) acts as the section landing page. Workspace home is the root `index` page |
-| READ-2a | Glossary tooltips: pages in a group named `glossary` define terms (title plus first paragraph); the first mention of a term on any page gets a hover tooltip, as in LOCALWIKI |
-| READ-2b | Supported Markdown extras (LOCALWIKI parity): `!!! note` admonitions, collapsible `???` blocks, `{ .md-button }` attribute lists on links, `grid cards` blocks, `:material-name:` icons |
+| READ-2 | Sidebar tree: root pages, then groups. Groups can hold nested folders (`group/folder/.../page`, max 5 segments). A group or folder `index` page acts as its landing page; a folder without one gets an auto-generated list. Workspace home is the root `index` page |
+| READ-2a | Glossary tooltips: pages in a group named `glossary` define terms (title plus first paragraph); the first mention of a term on any page gets a hover tooltip |
+| READ-2b | Supported Markdown extras: `!!! note` admonitions, collapsible `???` blocks, `{ .md-button }` attribute lists on links, `grid cards` blocks, `:material-name:` icons |
 | READ-3 | Full-text search inside the workspace (Postgres FTS or equivalent) |
 | READ-4 | Backlinks per page; orphan and broken-link indicators |
 | READ-5 | Page history: list revisions, view any revision, diff any two |

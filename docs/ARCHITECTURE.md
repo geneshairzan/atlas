@@ -77,10 +77,10 @@ Rules:
 
 | Item | Rule |
 |---|---|
-| Page path | `slug` (root) or `group/slug`. `index` = landing page (root `index` = workspace home; `group/index` = section landing) |
+| Page path | `slug` (root), `group/slug` or `group/folder/.../slug` (max 5 segments). Folders are path prefixes, not rows; `pages.group_id` is the first segment. `index` = landing page (root `index` = workspace home; `group/index` = section landing; `group/folder/index` = folder landing). A path cannot be both a page and a folder |
 | Page title | frontmatter `title`, else first `# H1`, else slug humanized. Computed on apply, stored in `pages.title` and `revisions.title` |
 | Frontmatter | YAML between `---` lines. Reader shows `tags`, `updated`, `sources` as metadata; strips it from the body |
-| Wikilinks | `[[path]]` or `[[path|label]]`; path relative to workspace (`group/page` or `page`) |
+| Wikilinks | `[[path]]` or `[[path|label]]`; path relative to workspace (`page`, `group/page`, `group/folder/page`) |
 | Attachment link | `att:<uuid>` in link or image URL. Reader rewrites to `/api/v1/w/{slug}/attachments/{id}/raw` |
 | Glossary | Group with slug `glossary`: each page is a term (title + first paragraph). Reader adds hover tooltips |
 | Special pages | `index`, `log`, `schema` at root. Written by the agent like any page |

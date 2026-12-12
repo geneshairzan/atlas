@@ -130,7 +130,7 @@ const base = {
             required: ["op", "path", "content", "base_revision"],
             properties: {
               op: { const: "upsert" },
-              path: { type: "string", description: "page or group/page" },
+              path: { type: "string", description: "page, group/page or group/folder/.../page" },
               content: { type: "string", description: "Markdown with optional YAML frontmatter" },
               base_revision: { type: ["string", "null"], description: "Current head revision id; null to create" },
             },
@@ -261,7 +261,7 @@ const base = {
         summary: "Live page, or a past revision with ?revision=",
         parameters: [
           slugParam,
-          { name: "path", in: "path", required: true, schema: { type: "string" }, description: "page or group/page" },
+          { name: "path", in: "path", required: true, schema: { type: "string" }, description: "page, group/page or group/folder/.../page" },
           { name: "revision", in: "query", schema: { type: "string" }, description: "Revision id or number" },
         ],
         security: readSec,

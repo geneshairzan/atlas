@@ -7,7 +7,10 @@ export type TreePage = { id: string; path: string; slug: string; title: string; 
 export type TreeGroup = { id: string; slug: string; name: string; description: string; index: TreePage | null; pages: TreePage[] };
 export type WorkspaceTree = { root: { index: TreePage | null; pages: TreePage[] }; groups: TreeGroup[] };
 
-/** Live pages grouped for navigation. `index` pages are pulled out as section landings. Pages sorted by title. */
+/**
+ * Live pages grouped for navigation. The root and group `index` pages are pulled out as landings.
+ * Group `pages` is flat and includes nested folder pages (and their `index` landings); see lib/folders for the nested view.
+ */
 export async function getWorkspaceTree(workspaceId: string): Promise<WorkspaceTree> {
   const [gs, ps] = await Promise.all([
     db.select().from(groups).where(eq(groups.workspaceId, workspaceId)).orderBy(asc(groups.position), asc(groups.name)),
@@ -17,12 +20,12 @@ export async function getWorkspaceTree(workspaceId: string): Promise<WorkspaceTr
       .where(and(eq(pages.workspaceId, workspaceId), isNull(pages.deletedAt)))
       .orderBy(asc(pages.title)),
   ]);
-  const split = (list: typeof ps) => ({
-    index: list.find((p) => p.slug === "index") ?? null,
-    pages: list.filter((p) => p.slug !== "index"),
+  const split = (list: typeof ps, landing: string) => ({
+    index: list.find((p) => p.path === landing) ?? null,
+    pages: list.filter((p) => p.path !== landing),
   });
   return {
-    root: split(ps.filter((p) => !p.groupId)),
-    groups: gs.map((g) => ({ id: g.id, slug: g.slug, name: g.name, description: g.description, ...split(ps.filter((p) => p.groupId === g.id)) })),
+    root: split(ps.filter((p) => !p.groupId), "index"),
+    groups: gs.map((g) => ({ id: g.id, slug: g.slug, name: g.name, description: g.description, ...split(ps.filter((p) => p.groupId === g.id), `${g.slug}/index`) })),
   };
 }

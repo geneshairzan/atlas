@@ -43,7 +43,7 @@ export async function authenticateApi(req: Request, slug: string, scope: "read" 
   return auth;
 }
 
-/** Group of a page path: "group/page" -> "group", "page" -> null (root). */
+/** Group of a page path: first segment ("group/folder/page" -> "group"), "page" -> null (root). */
 export const pathGroup = (path: string | null | undefined): string | null => {
   if (!path) return null;
   const i = path.indexOf("/");

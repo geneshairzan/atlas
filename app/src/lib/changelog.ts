@@ -14,6 +14,20 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     build_id: BUILD_ID,
     date: BUILD_DATE,
+    title: "Nested folders inside groups",
+    changes: [
+      "Page paths can now nest folders inside a group: group/folder/.../page, up to 5 segments (group + 3 folders + page).",
+      "A folder is a path prefix. Its landing page is {folder}/index; without one the reader shows an auto-generated list.",
+      "A path cannot be both a page and a folder: creating group/a when group/a/... exists (or the reverse) returns 409. Move group/a to group/a/index to turn a page into a folder landing.",
+      "Relative Markdown links resolve to the full nested path (the old two-level cut is removed).",
+      "Reader sidebar shows folders as collapsible sections; the folder holding the current page opens automatically.",
+      "Fixed: footer previous/next links and /index redirects doubled the workspace slug.",
+    ],
+    skill_action: "You may file pages under nested folders (group/folder/page). Use {folder}/index for folder landings. Do not create a page whose path is also a folder.",
+  },
+  {
+    build_id: "2026-12-05-03",
+    date: "2026-12-05",
     title: "GitHub-style workspace URLs",
     changes: [
       "Canonical workspace URLs are now /{owner}/{slug} (owner = creator username, fallback first member). /w/{slug} redirects to canonical (web UI no longer uses /w/).",

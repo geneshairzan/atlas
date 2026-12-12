@@ -1,6 +1,6 @@
 /**
  * Link helpers shared by the renderer, backlinks and nav.
- * Page path: "slug" (root) or "group/slug". URL: /{ws} for root index, /{ws}/{group} for group index.
+ * Page path: "slug" (root), "group/slug" or "group/folder/.../slug". URL: the path itself; "x/index" maps to /{ws}/x.
  */
 
 export function pagePathToUrl(ws: string, path: string, hash = "", base = "/w"): string {
@@ -20,12 +20,12 @@ export const workspacePageUrl = (owner: string | null | undefined, slug: string,
 export const workspaceSystemUrl = (owner: string | null | undefined, slug: string, rest = "") =>
   `${workspaceUrl(owner, slug)}${rest ? `/${rest}` : ""}`;
 
-/** Directory of a page path: "" for root pages, "group" for group pages. */
+/** Directory of a page path: "" for root pages, else everything before the last segment. */
 export const pageDir = (path: string) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
 
 /**
  * Resolve a relative Markdown link (e.g. "../products/athena.md#x", "index.md", "glossary/") against the current page.
- * Returns the target page path ("group/slug" or "slug") and hash, or null when it is not an internal page link.
+ * Returns the target page path and hash, or null when it is not an internal page link.
  */
 export function resolveRelativeLink(href: string, fromPath: string): { path: string; hash: string } | null {
   if (!href || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("//") || href.startsWith("/") || href.startsWith("#")) return null;
@@ -48,9 +48,7 @@ export function resolveRelativeLink(href: string, fromPath: string): { path: str
   if (isDir) parts.push("index");
   else parts[parts.length - 1] = parts[parts.length - 1].replace(/\.md$/, "");
   if (!parts.length) return null;
-  // ATLAS has one group level; deeper paths keep only the last two segments (LOCALWIKI "knowledge/glossary/x" -> "glossary/x").
-  const path = parts.length > 2 ? parts.slice(-2).join("/") : parts.join("/");
-  return { path: path === "" ? "index" : path, hash };
+  return { path: parts.join("/"), hash };
 }
 
 /** Parse a wikilink body "path|label" or "path#frag|label". */

@@ -82,7 +82,7 @@ curl -s -H "Authorization: Bearer $TOKEN" $ATLAS/tree
 
 ### GET `/pages/{path}`
 
-Scope: read. `path` is `page` or `group/page`. `?revision=<id>` returns an older revision.
+Scope: read. `path` is `page`, `group/page` or `group/folder/.../page`. `?revision=<id>` returns an older revision.
 
 ```bash
 curl -s -H "Authorization: Bearer $TOKEN" $ATLAS/pages/concepts/crop-zoning

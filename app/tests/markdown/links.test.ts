@@ -17,6 +17,11 @@ describe("links helpers", () => {
     expect(resolveRelativeLink("image.png", "p")).toBeNull();
     expect(resolveRelativeLink("#top", "p")).toBeNull();
   });
+  it("resolves relative links inside nested folders", () => {
+    expect(resolveRelativeLink("b.md", "g/a/b/p")).toEqual({ path: "g/a/b/b", hash: "" });
+    expect(resolveRelativeLink("../c/", "g/a/b/p")).toEqual({ path: "g/a/c/index", hash: "" });
+    expect(resolveRelativeLink("../../x.md", "g/a/b/p")).toEqual({ path: "g/x", hash: "" });
+  });
   it("parses wikilinks", () => {
     expect(parseWikilink("g/p#h|Label")).toEqual({ path: "g/p", hash: "#h", label: "Label" });
     expect(parseWikilink("p.md")).toEqual({ path: "p", hash: "", label: null });

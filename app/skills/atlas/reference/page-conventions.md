@@ -6,9 +6,10 @@ Defaults for every workspace. The workspace `schema` page overrides them.
 
 | Item | Rule |
 |---|---|
-| Path | `page` (root) or `group/page`. One folder level only |
+| Path | `page` (root), `group/page`, or `group/folder/.../page`. Max 5 segments (group + 3 folders + page) |
 | Slug | `a-z 0-9 -`, 1 to 80 chars. English, singular nouns (`ndvi`, `crop-yield-estimation`) |
-| `index` | Root `index` = workspace home. `group/index` = section landing page |
+| `index` | Root `index` = workspace home. `group/index` = section landing. `group/folder/index` = folder landing |
+| Page vs folder | One path cannot be both. To give `group/a` children, move it to `group/a/index` first |
 | Special root pages | `index` (catalog), `log` (history), `schema` (conventions) |
 
 Default groups (create on first use):
@@ -56,7 +57,7 @@ updated: 2026-12-04                  # date of last substantive change
 - Every page except `index`, `log`, `schema` links to at least one other page, and is listed in `index`.
 - Cite facts with a link to the source page. Unsourced: `!!! note "Unverified"`.
 
-## Reader extras (LOCALWIKI parity)
+## Reader extras
 
 | Feature | Syntax |
 |---|---|

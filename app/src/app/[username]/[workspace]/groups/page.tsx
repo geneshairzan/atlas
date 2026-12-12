@@ -19,7 +19,7 @@ export default async function GroupsPage({ params }: { params: Promise<{ usernam
     <AdminShell owner={owner} slug={s} name={ws.name} tab="groups" role={role}>
       <h1>Groups</h1>
       <p className="dn-hint">
-        Groups are sections of the wiki. Page paths are <code>group/page</code>; root pages have no group.
+        Groups are sections of the wiki. Page paths are <code>group/page</code> or <code>group/folder/page</code>; root pages have no group.
         Changes made here apply immediately and are recorded as changesets. Agents can also change groups through the API (subject to review).
       </p>
 

@@ -41,11 +41,16 @@ export const SYSTEM_SEGMENTS = new Set([
 
 export const isSystemSegment = (seg: string) => SYSTEM_SEGMENTS.has(seg.toLowerCase());
 
-/** Page path: "page" or "group/page". Returns null if invalid. */
+/** Max segments in a page path: group + up to 3 folders + page ("g/a/b/c/page"). */
+export const MAX_PATH_DEPTH = 5;
+
+/**
+ * Page path: "page", "group/page" or "group/folder/.../page" (up to MAX_PATH_DEPTH segments).
+ * Folders are path prefixes inside a group; "index" is only allowed as the last segment. Returns null if invalid.
+ */
 export function parsePagePath(path: string): { group: string | null; slug: string } | null {
   const parts = path.split("/");
-  if (parts.length === 1 && !validatePathSegment(parts[0])) return { group: null, slug: parts[0] };
-  if (parts.length === 2 && !validatePathSegment(parts[0]) && !validatePathSegment(parts[1]))
-    return { group: parts[0], slug: parts[1] };
-  return null;
+  if (parts.length > MAX_PATH_DEPTH || parts.some((s) => validatePathSegment(s))) return null;
+  if (parts.slice(0, -1).includes("index")) return null;
+  return parts.length === 1 ? { group: null, slug: parts[0] } : { group: parts[0], slug: parts[parts.length - 1] };
 }

@@ -45,7 +45,7 @@ ATLAS does **not** read or extract file content. You read the file yourself.
 1. **Read** the file locally (text, PDF, Office, image). Note key takeaways. Discuss them with the user when the source is large or ambiguous.
 2. **Upload** the original: `$ATLAS upload <file>` → `id`, `markdown` (e.g. `[deck.pptx](att:<id>)`). Same file twice is deduplicated.
 3. **Orient**: from `index`, list existing pages the source touches. `$ATLAS search <terms>` for anything not in the index. Pull each page you will change into the stage with `$ATLAS get <path> --stage $STAGE` (writes `$STAGE/<path>.md` and records the revision you read as its `base_revision`). Always stage `index` and `log`.
-4. **Edit** staged files; create new ones as `$STAGE/<path>.md` (`sources/<slug>.md`, …). Paths are `page` or `group/page`:
+4. **Edit** staged files; create new ones as `$STAGE/<path>.md` (`sources/<slug>.md`, …). Paths are `page`, `group/page` or `group/folder/.../page` (max 5 segments):
    - Source summary page (`sources/<slug>`): links the attachment, summarises, lists pages it fed.
    - Entity, concept and glossary pages: create or update. Integrate, do not append blindly. Flag contradictions with `!!! warning "Conflict"` citing both sources.
    - `index`: add or update one line per new or renamed page.

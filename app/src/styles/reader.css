@@ -84,6 +84,14 @@
 .dn-nav__section > .dn-nav__list .dn-nav__item a { color: var(--dn-fg-light); }
 .dn-nav__section > .dn-nav__list .dn-nav__item a:hover { color: var(--dn-accent); }
 .dn-nav__section > .dn-nav__list .dn-nav__item.is-active a { color: var(--dn-link); }
+.dn-nav__folder > details > .dn-nav__list { padding-left: .6rem; border-left: 1px solid var(--dn-border); margin-left: .6rem; }
+.dn-nav__folder-label { display: flex; align-items: center; cursor: pointer; list-style: none; border-radius: var(--dn-radius); }
+.dn-nav__folder-label::-webkit-details-marker { display: none; }
+.dn-nav__folder-label::after { content: "›"; margin-left: auto; padding: 0 .6rem; color: var(--dn-fg-light); transition: transform .15s; }
+details[open] > .dn-nav__folder-label::after { transform: rotate(90deg); }
+.dn-nav__folder-label a { flex: 1; padding: .3rem .6rem; color: var(--dn-fg); font-weight: 600; }
+.dn-nav__folder-label a:hover { color: var(--dn-accent); }
+.dn-nav__folder-label.is-active a { color: var(--dn-link); font-weight: 700; }
 
 /* TOC */
 .dn-toc { font-size: .7rem; border-left: .05rem solid var(--dn-border); }

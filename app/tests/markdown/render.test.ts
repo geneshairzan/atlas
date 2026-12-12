@@ -54,7 +54,7 @@ describe("admonitions", () => {
   });
 });
 
-describe("LOCALWIKI extras", () => {
+describe("Markdown extras", () => {
   it("applies md-button attr lists to links and keeps icons", () => {
     const out = html("[:material-book: Open](products/index.md){ .md-button .md-button--primary }");
     expect(out).toContain('class="md-button md-button--primary"');
@@ -92,8 +92,8 @@ describe("links", () => {
     expect(out).toContain('href="/w/ws/knowledge"');
     expect(out).toContain('href="/w/ws"');
   });
-  it("maps LOCALWIKI nested paths to one group level", () => {
-    expect(html("[n](glossary/ndvi.md)")).toContain('href="/w/ws/glossary/ndvi"');
+  it("keeps nested folder paths in relative links", () => {
+    expect(html("[n](glossary/ndvi.md)")).toContain('href="/w/ws/knowledge/glossary/ndvi"');
   });
   it("renders wikilinks and marks broken ones", () => {
     const out = html("[[glossary/ndvi|NDVI]] and [[missing]]", { pageExists: (p) => p === "glossary/ndvi" });

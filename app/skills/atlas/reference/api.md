@@ -47,7 +47,7 @@ Check `GET $ATLAS_URL/api/changelog` (or `build_id` in `info`) before writing: i
 
 - Atomic: all ops apply or none.
 - Ops run in order. Create a group before pages that use it.
-- Page path: `page` (root) or `group/page`. Slug charset `a-z 0-9 -`.
+- Page path: `page` (root), `group/page` or `group/folder/.../page` (max 5 segments). Slug charset `a-z 0-9 -`. A path cannot be both a page and a folder (409).
 
 ## Status and errors
 

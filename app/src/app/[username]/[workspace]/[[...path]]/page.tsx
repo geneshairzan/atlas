@@ -9,6 +9,7 @@ import {
   getRevisionInfo, getTree, navOrder, resolveRoute,
 } from "@/components/reader/data";
 import { Backlinks, MetaStrip, ReaderFrame } from "@/components/reader/Article";
+import { buildFolders, findFolder } from "@/lib/folders";
 
 type Props = { params: Promise<{ username: string; workspace: string; path?: string[] }>; searchParams?: Promise<Record<string, string | string[] | undefined>> };
 
@@ -17,14 +18,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const r = await resolveOwnerWorkspace(owner, slug);
   const workspace = r.workspace;
   if (!workspace || workspace.visibility === "private") return {};
-  const base = workspacePath(r.owner, workspace.slug);
   const tree = await getTree(workspace.id);
-  const route = resolveRoute(workspace.slug, tree, path, base);
+  const route = resolveRoute(workspace.slug, tree, path, r.owner ? `/${r.owner}` : "/w");
   if (route.kind === "page") {
     const live = await getLivePage(workspace.id, route.path);
     if (live && route.path !== "index") return { title: live.page.title };
   }
   if (route.kind === "group") return { title: tree.groups.find((g) => g.slug === route.groupSlug)?.name };
+  if (route.kind === "folder") return { title: humanizeSlug(route.prefix.slice(route.prefix.lastIndexOf("/") + 1)) };
   return {};
 }
 
@@ -60,14 +61,14 @@ export default async function ReaderPage({ params, searchParams }: Props) {
   const owner = r.owner;
   const base = workspacePath(owner, ws);
   const tree = await getTree(workspace.id);
-  const route = resolveRoute(ws, tree, path, base);
-  const order = navOrder(ws, tree, base);
+  // resolveRoute and navOrder append "/{ws}" themselves, so they take the owner-level base.
+  const urlBase = owner ? `/${owner}` : "/w";
+  const route = resolveRoute(ws, tree, path, urlBase);
+  const order = navOrder(ws, tree, urlBase);
   const isAdmin = roleAtLeast(role, "admin");
 
   if (route.kind === "redirect") redirect(route.to);
   if (route.kind === "notfound") notFound();
-
-  const urlBase = owner ? `/${owner}` : "/w";
 
   if (route.kind === "home") {
     return (
@@ -105,6 +106,29 @@ export default async function ReaderPage({ params, searchParams }: Props) {
             </tbody>
           </table>
         )}
+      </ReaderFrame>
+    );
+  }
+
+  if (route.kind === "folder") {
+    const g = tree.groups.find((x) => x.slug === route.groupSlug)!;
+    const f = findFolder(buildFolders(g.slug, g.pages), route.prefix)!;
+    const landing = `${f.prefix}/index`;
+    const idx = order.findIndex((e) => e.path === landing);
+    return (
+      <ReaderFrame ws={ws} wsName={workspace.name} tree={tree} activePath={landing} toc={[]} prev={order[idx - 1] ?? null} next={order[idx + 1] ?? null} urlBase={urlBase}>
+        <h1>{f.title}</h1>
+        <table className="dn-auto-list">
+          <thead><tr><th>Page</th><th>Updated</th></tr></thead>
+          <tbody>
+            {f.folders.map((sub) => (
+              <tr key={sub.prefix}><td><a href={pagePathToUrl(ws, `${sub.prefix}/index`, "", urlBase)}>{sub.title}/</a></td><td /></tr>
+            ))}
+            {f.pages.map((p) => (
+              <tr key={p.id}><td><a href={pagePathToUrl(ws, p.path, "", urlBase)}>{p.title}</a></td><td>{formatDate(p.updatedAt)}</td></tr>
+            ))}
+          </tbody>
+        </table>
       </ReaderFrame>
     );
   }

@@ -4,7 +4,8 @@ import { and, count, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { apiTokens, attachments, changesets, groups, pages, revisions, users } from "@/db/schema";
 import { getWorkspaceTree, type WorkspaceTree } from "@/lib/tree";
-import { validatePathSegment } from "@/lib/slug";
+import { MAX_PATH_DEPTH, validatePathSegment } from "@/lib/slug";
+import { buildFolders, findFolder, folderOrder, folderPrefixes } from "@/lib/folders";
 import {
   extractAttachmentIds,
   extractPageLinks,
@@ -18,19 +19,19 @@ export const getTree = cache((workspaceId: string) => getWorkspaceTree(workspace
 
 export type NavEntry = { path: string; url: string; title: string };
 
-/** Flat reading order (navigation.footer): home, root pages, then per group: landing, pages. */
+/** Flat reading order (navigation.footer): home, root pages, then per group: landing, folders (depth-first), pages. */
 export function navOrder(ws: string, tree: WorkspaceTree, base = "/w"): NavEntry[] {
   const out: NavEntry[] = [];
   out.push({ path: "index", url: pagePathToUrl(ws, "index", "", base), title: tree.root.index?.title ?? "Home" });
   for (const p of tree.root.pages) out.push({ path: p.path, url: pagePathToUrl(ws, p.path, "", base), title: p.title });
   for (const g of tree.groups) {
     out.push({ path: `${g.slug}/index`, url: pagePathToUrl(ws, `${g.slug}/index`, "", base), title: g.index?.title ?? g.name });
-    for (const p of g.pages) out.push({ path: p.path, url: pagePathToUrl(ws, p.path, "", base), title: p.title });
+    for (const p of folderOrder(buildFolders(g.slug, g.pages))) out.push({ path: p.path, url: pagePathToUrl(ws, p.path, "", base), title: p.title });
   }
   return out;
 }
 
-/** Set of linkable paths: live pages plus group landings ("g/index") and home ("index"). */
+/** Set of linkable paths: live pages plus group and folder landings ("g/index", "g/f/index") and home ("index"). */
 export function existingPaths(tree: WorkspaceTree): Set<string> {
   const s = new Set<string>(["index"]);
   if (tree.root.index) s.add(tree.root.index.path);
@@ -39,6 +40,10 @@ export function existingPaths(tree: WorkspaceTree): Set<string> {
     s.add(`${g.slug}/index`);
     s.add(g.slug); // wikilink [[group]] -> landing
     for (const p of g.pages) s.add(p.path);
+    for (const f of folderPrefixes(buildFolders(g.slug, g.pages))) {
+      s.add(`${f}/index`);
+      s.add(f);
+    }
   }
   return s;
 }
@@ -46,6 +51,7 @@ export function existingPaths(tree: WorkspaceTree): Set<string> {
 export type ReaderRoute =
   | { kind: "page"; path: string }
   | { kind: "group"; groupSlug: string }
+  | { kind: "folder"; groupSlug: string; prefix: string }
   | { kind: "home" }
   | { kind: "redirect"; to: string }
   | { kind: "notfound" };
@@ -55,23 +61,24 @@ export type ReaderRoute =
  *  []            home: root "index" page or empty state
  *  [g]           group landing (g/index or auto list) when group g exists; else root page g
  *  [g, "index"]  redirect to /ws/g
- *  [g, p]        page g/p
+ *  [g, ..., p]   folder landing (g/.../p/index or auto list) when folder g/.../p exists; else page g/.../p
+ *  [..., "index"] redirect to the parent URL
  */
 export function resolveRoute(ws: string, tree: WorkspaceTree, segments: string[], base = "/w"): ReaderRoute {
   const segs = segments.map((s) => { try { return decodeURIComponent(s); } catch { return s; } });
   if (segs.some((s) => validatePathSegment(s))) return { kind: "notfound" };
   if (segs.length === 0) return tree.root.index ? { kind: "page", path: "index" } : { kind: "home" };
+  if (segs.length > MAX_PATH_DEPTH) return { kind: "notfound" };
+  if (segs.at(-1) === "index") return { kind: "redirect", to: [`${base}/${ws}`, ...segs.slice(0, -1)].join("/") };
+  const g = tree.groups.find((x) => x.slug === segs[0]);
   if (segs.length === 1) {
-    if (segs[0] === "index") return { kind: "redirect", to: `${base}/${ws}` };
-    const g = tree.groups.find((x) => x.slug === segs[0]);
     if (g) return g.index ? { kind: "page", path: `${g.slug}/index` } : { kind: "group", groupSlug: g.slug };
     return { kind: "page", path: segs[0] };
   }
-  if (segs.length === 2) {
-    if (segs[1] === "index") return { kind: "redirect", to: `${base}/${ws}/${segs[0]}` };
-    return { kind: "page", path: `${segs[0]}/${segs[1]}` };
-  }
-  return { kind: "notfound" };
+  const path = segs.join("/");
+  const folder = g ? findFolder(buildFolders(g.slug, g.pages), path) : null;
+  if (g && folder) return folder.index ? { kind: "page", path: `${path}/index` } : { kind: "folder", groupSlug: g.slug, prefix: path };
+  return { kind: "page", path };
 }
 
 /** Terms from live pages in the group with slug "glossary". */

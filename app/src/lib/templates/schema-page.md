@@ -35,7 +35,7 @@ updated: {{date}}
 | `glossary` | One page per term; first paragraph is the tooltip | `glossary` |
 
 - New groups need a reason. Add them here in the same changeset.
-- Paths: `page` or `group/page`. Slugs: lowercase English, `a-z 0-9 -`.
+- Paths: `page`, `group/page` or `group/folder/.../page` (max 5 segments). Slugs: lowercase English, `a-z 0-9 -`.
 
 ## Frontmatter
 

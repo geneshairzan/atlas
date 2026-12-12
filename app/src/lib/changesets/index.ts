@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db, type Tx } from "@/db";
 import {
   apiTokens,
@@ -185,6 +185,40 @@ export function rowToOp(r: ChangesetOp): OpInput {
   }
 }
 
+/**
+ * Pages and folders share URLs ("g/a" vs "g/a/..."), so one path cannot be both.
+ * Returns a conflict reason, or null when `path` is free of page/folder clashes.
+ */
+async function folderClash(tx: Tx, workspaceId: string, path: string, except?: string): Promise<string | null> {
+  const parts = path.split("/");
+  const ancestors = parts.slice(1, -1).map((_, i) => parts.slice(0, i + 2).join("/")).filter((a) => a !== except);
+  if (ancestors.length) {
+    const [hit] = await tx
+      .select({ path: pages.path })
+      .from(pages)
+      .where(and(eq(pages.workspaceId, workspaceId), inArray(pages.path, ancestors), isNull(pages.deletedAt)))
+      .limit(1);
+    if (hit) return `folder '${hit.path}' is already a page (move it to '${hit.path}/index' first)`;
+  }
+  if (parts.length >= 2 && parts.at(-1) !== "index") {
+    const [hit] = await tx
+      .select({ path: pages.path })
+      .from(pages)
+      .where(and(eq(pages.workspaceId, workspaceId), sql`${pages.path} like ${`${path}/%`}`, except ? ne(pages.path, except) : undefined, isNull(pages.deletedAt)))
+      .limit(1);
+    if (hit) return `'${path}' is already a folder (use '${path}/index' for its landing page)`;
+  }
+  return null;
+}
+
+/** Fallback title for an untitled landing: group name for "g/index", folder name for "g/f/index", workspace name for "index". */
+function landingFallback(path: string, slug: string, groupName: string | null, wsName: string): string | undefined {
+  if (slug !== "index") return undefined;
+  const parts = path.split("/");
+  if (parts.length > 2) return parts[parts.length - 2].replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+  return groupName ?? wsName;
+}
+
 async function findLivePage(tx: Tx, workspaceId: string, path: string) {
   const [p] = await tx
     .select()
@@ -254,7 +288,12 @@ async function runOps(tx: Tx, ws: Workspace, changesetId: string, ops: OpInput[]
           continue;
         }
         const group = await groupFor(seq, parsed.group);
-        const fallback = parsed.slug === "index" ? (group ? group.name : ws.name) : undefined;
+        const clash = live ? null : await folderClash(tx, ws.id, op.path);
+        if (clash) {
+          conflicts.push({ seq, path: op.path, expected: null, current: null, reason: clash });
+          continue;
+        }
+        const fallback = landingFallback(op.path, parsed.slug, group?.name ?? null, ws.name);
         const title = deriveTitle(op.content, parsed.slug, fallback, op.path);
         let pageId: string;
         let number = 1;
@@ -314,8 +353,13 @@ async function runOps(tx: Tx, ws: Workspace, changesetId: string, ops: OpInput[]
         }
         const parsed = parsePagePath(op.new_path)!;
         const group = await groupFor(seq, parsed.group);
+        const clash = await folderClash(tx, ws.id, op.new_path, op.path);
+        if (clash) {
+          conflicts.push({ seq, path: op.new_path, expected: null, current: null, reason: clash });
+          continue;
+        }
         const content = await revisionContent(tx, current);
-        const fallback = parsed.slug === "index" ? (group ? group.name : ws.name) : undefined;
+        const fallback = landingFallback(op.new_path, parsed.slug, group?.name ?? null, ws.name);
         const title = deriveTitle(content, parsed.slug, fallback, op.new_path);
         const number = await nextRevisionNumber(tx, live.id);
         const [rev] = await tx
@@ -367,7 +411,7 @@ async function runOps(tx: Tx, ws: Workspace, changesetId: string, ops: OpInput[]
           // Live pages follow the group. History keeps the old paths on old revisions.
           await tx
             .update(pages)
-            .set({ path: sql`${newSlug} || '/' || ${pages.slug}`, updatedAt: now })
+            .set({ path: sql`${newSlug} || substr(${pages.path}, ${g.slug.length + 1}::int)`, updatedAt: now })
             .where(and(eq(pages.groupId, g.id), isNull(pages.deletedAt)));
         }
         await audit("group.rename", "group", g.id, { slug: g.slug, name: g.name, description: g.description }, next);

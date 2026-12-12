@@ -11,7 +11,7 @@ applies_to: app/, deployment
 
 | Field | Value |
 |---|---|
-| Status | Accepted, in progress (Phases 0-1 done and deployed; Phases 2-4 partly built) |
+| Status | Accepted, in progress (Phases 0-3 done; Phase 4 MCP and Phases 5-6 open) |
 | Author | Genesha Irzan |
 | Created | 2026-12-12 |
 | Replaces | Single Next.js process (docs/ARCHITECTURE.md Sections 1 and 9) |
@@ -184,7 +184,9 @@ Only `atlas migrate` migrates the schema (moved early: it is Drizzle-compatible 
 | 2026-12-12 | 2-5 (part) | Go: sign-in (`authn`), `meta` (changelog, OpenAPI), ATLAS Review API with tests; frontend client `be.ts`; internal endpoints `/api/internal/me`, `/access` |
 | 2026-12-13 | test | Contract suite: 36 tests green on Node |
 | 2026-12-13 | layout | Repo restructured: `app/frontend`, `app/backend`, `app/deploy`, `app/Dockerfile`. Deployed |
-| Next | 2-3 | Documents API in Go (in progress), then switch `/api/*`, `/auth/*`, `/logout` to Go when the suite is green |
+| 2026-12-13 | 2-3 | Documents API in Go (`wiki`, `files`, `atlas maintenance`) |
+| 2026-12-13 | 2-4 | nginx sends `/api/v1/**`, `/api/changelog`, `/api/health` to Go; contract suite green (36 tests) |
+| Next | 4-5 | MCP in Go; sign-in routes; frontend off the database |
 
 ## 10. Decisions and open questions
 

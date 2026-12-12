@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-	"strings"
 	"testing"
 	"time"
 )
@@ -139,10 +138,7 @@ func TestLogout(t *testing.T) {
 
 	// GET is not a logout.
 	raw2 := seedSession(t, u, false)
-	res = c.do(t, "GET", "/logout", nil, cookie(raw2))
-	if res.code == 303 || res.code == 200 && strings.Contains(res.header.Get("Location"), "logout") {
-		t.Fatalf("GET /logout signed out: %d", res.code)
-	}
+	c.do(t, "GET", "/logout", nil, cookie(raw2)).status(t, 405)
 	if n := scalar[int](t, `select count(*)::int from sessions where id = $1`, sha256Hex(raw2)); n != 1 {
 		t.Fatalf("GET /logout deleted the session")
 	}

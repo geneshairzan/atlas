@@ -7,6 +7,8 @@ import (
 	_ "embed"
 	"encoding/json"
 	"net/http"
+
+	"github.com/aetosky/atlas/be/internal/httpx"
 )
 
 //go:embed changelog.json
@@ -41,9 +43,7 @@ func Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/changelog", func(w http.ResponseWriter, r *http.Request) {
 		body := BuildInfo()
 		body["entries"] = log.Entries
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
-		_ = json.NewEncoder(w).Encode(body)
+		httpx.JSON(w, 200, body)
 	})
 	mux.HandleFunc("GET /api/v1/openapi.json", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

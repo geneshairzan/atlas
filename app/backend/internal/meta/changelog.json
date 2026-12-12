@@ -1,7 +1,18 @@
 {
-  "build_id": "2026-12-13-01",
+  "build_id": "2026-12-13-02",
   "date": "2026-12-13",
   "entries": [
+    {
+      "build_id": "2026-12-13-02",
+      "date": "2026-12-13",
+      "title": "Agents can create a missing workspace",
+      "breaking": false,
+      "changes": [
+        "New POST /api/v1/workspaces {slug, name?, description?, visibility?}: user-level key with 'write' whose owner has workspace:create; the owner becomes owner; default private. 409 when the slug is taken.",
+        "CLI 0.5.0: submit, new-changeset --submit, upload and review submit (workspace review) create the workspace when it does not exist and print a workspace_created note on stderr. New command create-workspace."
+      ],
+      "skill_action": "Reinstall skills. When stderr shows workspace_created, tell the user. On 409 'slug is already taken', ask for access instead of picking another slug."
+    },
     {
       "build_id": "2026-12-13-01",
       "date": "2026-12-13",

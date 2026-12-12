@@ -31,6 +31,7 @@ func Register(mux *http.ServeMux, pool *pgxpool.Pool) {
 		mux.HandleFunc(pattern, httpx.Handle(fn))
 	}
 	h("GET /api/v1/workspaces", a.workspaces)
+	h("POST /api/v1/workspaces", a.createWorkspace)
 	h("GET /api/v1/w/{slug}", a.info)
 	h("GET /api/v1/w/{slug}/tree", a.tree)
 	h("GET /api/v1/w/{slug}/pages/{path...}", a.page)

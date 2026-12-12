@@ -27,6 +27,8 @@ ATLAS ships four skills that teach an LLM agent to work with ATLAS through the A
 
     The installer links all four skills and removes the old single `atlas` skill.
 
+    With a user-level key, a write to a workspace that does not exist yet creates it (private, you as owner). Your account needs `workspace:create`.
+
 3. Give the agent its configuration, as environment variables or a `.atlas.json` file:
 
     | Variable | Value |

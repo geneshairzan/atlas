@@ -2,6 +2,7 @@
 
 Base: `$ATLAS_URL/api/v1/w/{workspace}`. Auth: `Authorization: Bearer at_…`. JSON in and out.
 Discover: `GET $ATLAS_URL/api/v1/workspaces` lists every workspace a user-level key can reach.
+Create: `POST $ATLAS_URL/api/v1/workspaces` `{slug, name?, description?, visibility?}` (CLI `create-workspace`; write commands do it on their own when the workspace is missing). User-level key with `write` and `workspace:create` only; the key's owner becomes owner; default private. 201 = the workspace; 409 = slug taken (or exists and hidden from you); 403 = workspace key or no permission.
 Contract: every workspace response includes `owner`, `web_url` (`/{owner}/{slug}`), and `build_id`.
 Check `GET $ATLAS_URL/api/changelog` (or `build_id` in `info`) before writing: if `build_id` differs from your cached id, read the changelog and adapt.
 

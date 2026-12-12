@@ -279,3 +279,29 @@ func TestWorkspacesList(t *testing.T) {
 	gk := seedToken(t, tokOpt{workspace: gone.id})
 	c.do(t, "GET", "/api/v1/workspaces", nil, bearer(gk.raw)).apiErr(t, 404, "not_found", "Workspace not found")
 }
+
+// POST /api/v1/workspaces: agents create a missing workspace with a user-level key.
+func TestCreateWorkspace(t *testing.T) {
+	c := newClient(t)
+	u := seedUser(t)
+	key := seedToken(t, tokOpt{user: u.id})
+	slug := uniq("new")
+	body := map[string]any{"slug": slug, "name": "Agent made"}
+
+	c.do(t, "POST", "/api/v1/workspaces", body, bearer(key.raw)).apiErr(t, 403, "forbidden", "Your account cannot create workspaces (missing workspace:create).")
+	exec(t, `update users set can_create_workspace = true where id = $1`, u.id)
+	m := c.do(t, "POST", "/api/v1/workspaces", body, bearer(key.raw)).ok(t, 201)
+	eq(t, m["slug"], slug, "slug")
+	eq(t, m["visibility"], "private", "visibility")
+	eq(t, m["role"], "owner", "role")
+	eq(t, m["api_url"], "/api/v1/w/"+slug, "api_url")
+	c.do(t, "GET", "/api/v1/w/"+slug, nil, bearer(key.raw)).ok(t, 200)
+	eq(t, scalar[int](t, `select count(*)::int from audit_events a join workspaces w on w.id = a.workspace_id where w.slug = $1`, slug), 2, "audit")
+
+	c.do(t, "POST", "/api/v1/workspaces", body, bearer(key.raw)).apiErr(t, 409, "conflict", "This slug is already taken.")
+	c.do(t, "POST", "/api/v1/workspaces", map[string]any{"slug": "review"}, bearer(key.raw)).apiErr(t, 400, "invalid", "This slug is reserved.")
+	w := seedWorkspace(t, wsOpt{})
+	wtk := seedToken(t, tokOpt{workspace: w.id})
+	c.do(t, "POST", "/api/v1/workspaces", map[string]any{"slug": uniq("x")}, bearer(wtk.raw)).apiErr(t, 403, "forbidden", "Only a user-level key can create a workspace")
+	c.do(t, "POST", "/api/v1/workspaces", body, nil).apiErr(t, 401, "unauthorized", "Authentication required")
+}

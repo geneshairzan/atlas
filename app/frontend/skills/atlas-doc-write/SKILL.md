@@ -12,6 +12,7 @@ ATLAS hosts one LLM-maintained wiki per workspace. All writes go through the API
 
 - `ATLAS="<this skill's base directory>/atlas"`. Python 3 stdlib only. `$ATLAS --help` lists commands.
 - Config: `ATLAS_URL`, `ATLAS_TOKEN`, `ATLAS_WORKSPACE` env vars, or `.atlas.json` (`{"url","token","workspace"}`) in the working directory or a parent. `-w <slug>` overrides the workspace. Missing config: ask the user; never guess a token. The token needs write scope.
+- Missing workspace: write commands (`submit`, `new-changeset --submit`, `upload`) create it first, private, with the key's owner as owner. This needs a user-level key with write scope and the `workspace:create` permission. stderr then shows `{"note": "workspace_created", ...}`: tell the user the workspace was created and give its `web_url`. A 409 "slug is already taken" means it exists but the key cannot see it: ask the user for access, never pick another slug on your own.
 - Read `reference/page-conventions.md` before writing pages. The endpoint list is in the ATLAS docs at `/docs/api/agent-reference`.
 - `STAGE` = a fresh temp directory for this run (e.g. `mktemp -d`). Never stage inside the user's project.
 

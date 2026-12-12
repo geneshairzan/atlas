@@ -25,7 +25,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 
 
 # ---------------------------------------------------------------- config
@@ -120,6 +120,9 @@ class Client:
             payload = parse_body(e.read())
             if e.code in allow:
                 return e.code, payload
+            if e.code == 409 and url.endswith("/api/v1/workspaces"):
+                die(2, "http_409", http_message(409, payload) + " The slug exists but this key cannot see it: ask the user"
+                    " for access or pick another slug.", payload)
             if e.code == 409 and ("/api/v1/review/" in url or "/review/items" in url):
                 die(3, "conflict", http_message(409, payload) + " Retry the same command.", payload)
             if e.code == 409:
@@ -183,6 +186,35 @@ def enc_path(p: str) -> str:
 
 # ---------------------------------------------------------------- commands
 
+def create_workspace(c: Client, slug: str, name: str | None = None, public: bool = False) -> dict:
+    body = {"slug": slug, "visibility": "public" if public else "private"}
+    if name:
+        body["name"] = name
+    _, res = c.request("POST", f"{c.base}/api/v1/workspaces", json.dumps(body).encode(), {"Content-Type": "application/json"})
+    return res
+
+
+def ensure_workspace(c: Client) -> None:
+    """Before a write to /api/v1/w/{ws}: create the workspace (private, caller = owner) when it does not exist.
+    Needs a user-level key with write scope and workspace:create. A slug that exists but is hidden from the
+    key fails with 409, so nothing is ever overwritten."""
+    if not c.prefix.startswith("/api/v1/w/"):
+        return
+    code, _ = c.request("GET", f"{c.base}/api/v1/w/{urllib.parse.quote(c.ws)}", allow=(404,))
+    if code != 404:
+        return
+    res = create_workspace(c, c.ws)
+    print(json.dumps({"note": "workspace_created", "slug": c.ws, "web_url": c.base + (res or {}).get("web_url", ""),
+                      "next": "Tell the user this workspace was created."}), file=sys.stderr)
+
+
+def cmd_create_workspace(c: Client, a) -> None:
+    res = create_workspace(c, a.slug, a.name, a.public)
+    if isinstance(res, dict) and res.get("web_url"):
+        res["web_url"] = c.base + res["web_url"]
+    out(res)
+
+
 def cmd_info(c: Client, a) -> None:
     out(c.get("")[1])
 
@@ -231,6 +263,7 @@ def cmd_upload(c: Client, a) -> None:
         f.read_bytes(),
         f"\r\n--{boundary}--\r\n".encode(),
     ])
+    ensure_workspace(c)
     _, res = c.request("POST", c.ws_url("/attachments"), body,
                        {"Content-Type": f"multipart/form-data; boundary={boundary}"})
     out(res)
@@ -240,6 +273,7 @@ def submit_payload(c: Client, payload: dict, idem: str | None) -> None:
     if not isinstance(payload, dict) or "ops" not in payload or "message" not in payload:
         die(1, "usage", "Changeset JSON needs 'message' and 'ops'.")
     headers = {"Idempotency-Key": idem or payload.pop("idempotency_key", None) or str(uuid.uuid4())}
+    ensure_workspace(c)
     _, res = c.post_json("/changesets", payload, headers)
     cs = (res or {}).get("changeset", res) if isinstance(res, dict) else {}
     status = cs.get("status") if isinstance(cs, dict) else None
@@ -361,6 +395,7 @@ def cmd_review_submit(c: Client, a) -> None:
     body = {"task_id": a.task_id, "content": content, "kind": a.kind}
     if a.rfc is not None:
         body["rfc_no"] = a.rfc
+    ensure_workspace(c)
     _, res = c.post_json("/items", body)
     out(with_abs_url(c, res))
 
@@ -405,6 +440,11 @@ def main() -> None:
     p.add_argument("-p", "--project", help="review project slug for 'review' commands (overrides ATLAS_REVIEW_PROJECT)")
     sub = p.add_subparsers(dest="cmd", required=True, metavar="command")
 
+    s = sub.add_parser("create-workspace", help="create a private workspace you own (user-level key, workspace:create); write commands do this on their own when the workspace is missing")
+    s.add_argument("slug")
+    s.add_argument("--name")
+    s.add_argument("--public", action="store_true")
+    s.set_defaults(fn=cmd_create_workspace)
     sub.add_parser("info", help="workspace info (review on/off, schema and index revisions)").set_defaults(fn=cmd_info)
     sub.add_parser("tree", help="groups and pages").set_defaults(fn=cmd_tree)
 
@@ -488,7 +528,10 @@ def main() -> None:
             cfg.pop("review_project", None)  # -w alone: the workspace's review
     if a.project:
         cfg["review_project"] = a.project
-    if a.cmd == "build":
+    if a.cmd == "create-workspace":
+        need(cfg, "url", "token")
+        a.fn(Client({"url": cfg["url"], "token": cfg["token"], "workspace": a.slug}), a)
+    elif a.cmd == "build":
         if not cfg.get("url"):
             die(1, "config", "Missing config: ATLAS_URL. Set env var or create .atlas.json.")
         a.fn(Client({"url": cfg["url"], "token": cfg.get("token") or "build-check", "workspace": cfg.get("workspace") or "build-check"}), a)

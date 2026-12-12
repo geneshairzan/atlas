@@ -928,6 +928,114 @@
             }
           }
         }
+      },
+      "post": {
+        "summary": "Create a workspace",
+        "description": "User-level key with 'write' scope whose owner has workspace:create. The owner becomes the workspace owner. Default visibility private. Agents call this when a write targets a workspace that does not exist yet.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "slug"
+                ],
+                "properties": {
+                  "slug": {
+                    "type": "string",
+                    "description": "3 to 40 characters: a-z, 0-9, single hyphens; not reserved"
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "description": "Default: the slug"
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "public"
+                    ],
+                    "default": "private"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "slug": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "visibility": {
+                      "enum": [
+                        "private",
+                        "public"
+                      ]
+                    },
+                    "require_review": {
+                      "type": "boolean"
+                    },
+                    "role": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "owner",
+                        "admin",
+                        "reviewer",
+                        "viewer",
+                        null
+                      ]
+                    },
+                    "api_url": {
+                      "type": "string"
+                    },
+                    "web_url": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid slug, name, description or visibility"
+          },
+          "401": {
+            "description": "Missing or invalid key"
+          },
+          "403": {
+            "description": "Not a user-level key, no 'write' scope, or no workspace:create"
+          },
+          "409": {
+            "description": "Slug already taken"
+          }
+        }
       }
     },
     "/w/{slug}": {

@@ -36,8 +36,9 @@ export async function listDeletedWorkspaces(now = new Date()): Promise<DeletedWo
   const rows = await db
     .select({
       ws: workspaces,
-      members: sql<number>`(select count(*)::int from ${members} where ${members.workspaceId} = ${workspaces.id})`,
-      pages: sql<number>`(select count(*)::int from ${pages} where ${pages.workspaceId} = ${workspaces.id} and ${pages.deletedAt} is null)`,
+      // Qualified by hand: Drizzle prints outer columns bare, so pages."id" would shadow workspaces."id".
+      members: sql<number>`(select count(*)::int from members m where m.workspace_id = workspaces.id)`,
+      pages: sql<number>`(select count(*)::int from pages pg where pg.workspace_id = workspaces.id and pg.deleted_at is null)`,
     })
     .from(workspaces)
     .where(isNotNull(workspaces.deletedAt))

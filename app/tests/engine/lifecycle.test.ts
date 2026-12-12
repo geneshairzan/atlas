@@ -62,7 +62,10 @@ afterAll(async () => {
 describe("restoreWorkspace", () => {
   it("restores within the window and audits", async () => {
     const ws = await mkWorkspace("restore", 3);
-    expect((await listDeletedWorkspaces()).find((d) => d.id === ws.id)?.restorable).toBe(true);
+    await db.insert(pages).values({ workspaceId: ws.id, slug: "p", path: "p", title: "P" });
+    const listed = (await listDeletedWorkspaces()).find((d) => d.id === ws.id);
+    expect(listed?.restorable).toBe(true);
+    expect([listed?.members, listed?.pages]).toEqual([1, 1]);
     const r = await restoreWorkspace(ws.id, sys);
     expect(r.deletedAt).toBeNull();
     const [ev] = await db.select().from(auditEvents).where(and(eq(auditEvents.workspaceId, ws.id), eq(auditEvents.action, "workspace.restore")));

@@ -127,6 +127,8 @@ describe("token group restriction on reads", () => {
     const list = async (tok: string) =>
       ((await (await changesetsGET(req(tok, `/api/v1/w/${ws.slug}/changesets`), p({ slug: ws.slug }))).json()).changesets as { number: number }[]).map((c) => c.number).sort();
     expect(await list(raw.all)).toEqual([1, 2, 3, 4]);
+    const ops = ((await (await changesetsGET(req(raw.all, `/api/v1/w/${ws.slug}/changesets`), p({ slug: ws.slug }))).json()).changesets as { ops: number }[]).map((c) => c.ops);
+    expect(ops.every((n) => n > 0)).toBe(true);
     expect(await list(raw["alpha-only"])).toEqual([2]); // #1 also creates beta
     expect(await list(raw["root-alpha"])).toEqual([2, 4]);
     const one = (tok: string, n: number) => changesetGET(req(tok, `/api/v1/w/${ws.slug}/changesets/${n}`), p({ slug: ws.slug, number: String(n) }));

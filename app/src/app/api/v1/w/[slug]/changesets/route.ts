@@ -22,7 +22,8 @@ export const GET = handle(async (req: Request, { params }: SlugParams) => {
   if (status) conds.push(eq(changesets.status, status as (typeof STATUSES)[number]));
   if (before) conds.push(lt(changesets.number, before));
   const page = await db
-    .select({ cs: changesets, ops: sql<number>`(select count(*)::int from ${changesetOps} where ${changesetOps.changesetId} = ${changesets.id})` })
+    // Qualified by hand: Drizzle prints the outer column bare, which the subquery would bind to changeset_ops.id.
+    .select({ cs: changesets, ops: sql<number>`(select count(*)::int from changeset_ops o where o.changeset_id = changesets.id)` })
     .from(changesets)
     .where(and(...conds))
     .orderBy(desc(changesets.number))

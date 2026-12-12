@@ -197,7 +197,7 @@ See Section 9.
 
 ## 6. Agent skill (deliverable)
 
-Four skills, shipped in this repo (`app/skills/`) and installable into any agent tool that reads skills with `app/skills/install.sh`. They share one CLI, `app/skills/_cli/atlas`.
+Four skills, shipped in this repo (`app/frontend/skills/`) and installable into any agent tool that reads skills with `app/frontend/skills/install.sh`. They share one CLI, `app/frontend/skills/_cli/atlas`.
 
 | Skill | Scope |
 |---|---|

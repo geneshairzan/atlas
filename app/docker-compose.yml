@@ -1,0 +1,15 @@
+# ATLAS full-stack service (RFC-0001): one container, nginx on PORT in front of Next.js and the Go API.
+# Run from app/. Env comes from frontend/.env. DATABASE_URL must be reachable from the container
+# (for a database on the host, use host.docker.internal instead of localhost).
+services:
+  atlas:
+    build: .
+    env_file: frontend/.env
+    environment:
+      PORT: "3000"
+    ports: ["${ATLAS_PORT:-8000}:3000"]
+    volumes: ["storage:/app/storage"]
+    restart: unless-stopped
+
+volumes:
+  storage: {}

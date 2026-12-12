@@ -11,12 +11,12 @@
 | Layer | Choice |
 |---|---|
 | App | Next.js 15 App Router, TypeScript 5, React 19, server components + server actions |
-| DB | PostgreSQL (any instance via `DATABASE_URL`), Drizzle ORM, SQL migrations in `app/drizzle/` |
+| DB | PostgreSQL (any instance via `DATABASE_URL`), Drizzle ORM, SQL migrations in `app/backend/migrations/` |
 | Identity | SENTRA (OIDC authorization code + PKCE). ATLAS keeps a local session (`at_session` cookie, sha256 in DB) |
 | Deploy | Standalone Docker image, migrations at start, same model as SENTRA (Section 9) |
 | Markdown | unified: remark-parse, remark-gfm, remark-directive, remark-rehype, rehype-sanitize, rehype-slug, rehype-autolink-headings |
 | Diff | `diff` package (v9, own types) |
-| Files | Local disk under `STORAGE_DIR` (`app/storage/`) |
+| Files | Local disk under `STORAGE_DIR` (`app/frontend/storage/` locally) |
 | Dev URL | http://localhost:3100 |
 
 Commands (run in `app/`):
@@ -219,8 +219,8 @@ Deployment (same model as SENTRA, for Dokploy or any Docker host):
 
 | Item | Value |
 |---|---|
-| Build | `app/Dockerfile` (context `app`), Next.js `output: "standalone"` |
-| Start | `docker-entrypoint.sh`: `node scripts/migrate.mjs`, then `node server.js` |
+| Build | `app/Dockerfile` (context `app`): one image with nginx, Next.js (`app/frontend`, `output: "standalone"`) and the Go API (`app/backend`) |
+| Start | `app/deploy/entrypoint.sh`: `atlas migrate`, then the Go API (127.0.0.1:8080), Next.js (127.0.0.1:3001) and nginx (`PORT`) |
 | Port / health | `PORT` (image default 3000), `GET /api/health` |
 | Database | Managed Postgres, `DATABASE_URL` |
 | Files | Persistent volume at `/app/storage` (`STORAGE_DIR`) |
@@ -228,4 +228,4 @@ Deployment (same model as SENTRA, for Dokploy or any Docker host):
 | Once per environment | `npm run sentra:setup` (from a machine with the env set) |
 | Daily | `npm run maintenance` (cron or scheduled task) |
 | Proxy | Body limit above `MAX_UPLOAD_BYTES` |
-| Split stack (RFC-0001, in progress) | `docker compose up`: nginx (`deploy/nginx.conf`, port `ATLAS_PORT`, default 8000) routes to `fe` (this app) and `be` (Go, `be/`). Paths move to `be` phase by phase; see `docs/rfc/_/RFC-0001-go-backend-nginx-proxy.md` |
+| Layout (RFC-0001, in progress) | `app/frontend` (Next.js), `app/backend` (Go, migrations, contract suite), `app/deploy` (nginx, entrypoint). Local stack: `docker compose up` in `app/` (port `ATLAS_PORT`, default 8000) |

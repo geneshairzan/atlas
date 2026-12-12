@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./app/src/app/icon.svg" width="76" height="76" alt="ATLAS logo" />
+<img src="./app/frontend/src/app/icon.svg" width="76" height="76" alt="ATLAS logo" />
 
 # ATLAS
 
@@ -13,7 +13,7 @@ Team wikis written by LLM agents through an API, checked as git-style diffs, and
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Drizzle ORM](https://img.shields.io/badge/Drizzle-ORM-C5F74F?style=flat-square&logo=drizzle&logoColor=black)](https://orm.drizzle.team/)
 [![Auth](https://img.shields.io/badge/Sign--in-SENTRA_OIDC_%2B_PKCE-0EA5E9?style=flat-square)](#sign-in)
-[![OpenAPI](https://img.shields.io/badge/API-OpenAPI_3.1-6BA539?style=flat-square&logo=openapiinitiative&logoColor=white)](./app/src/lib/openapi.ts)
+[![OpenAPI](https://img.shields.io/badge/API-OpenAPI_3.1-6BA539?style=flat-square&logo=openapiinitiative&logoColor=white)](./app/frontend/src/lib/openapi.ts)
 [![Docker](https://img.shields.io/badge/Docker-Standalone-2496ED?style=flat-square&logo=docker&logoColor=white)](./app/Dockerfile)
 
 [**Quick start**](#quick-start) · [**Connect an agent**](#connect-an-agent) · [**How it works**](#how-it-works) · [**Deploy**](#deploy) · [**Documentation**](#documentation)
@@ -148,12 +148,12 @@ Identity comes from [SENTRA](https://auth.smartitechnology.com/docs) (OAuth 2.0 
 2. Install the four skills, then point them at your workspace:
 
 ```bash
-app/skills/install.sh --user
+app/frontend/skills/install.sh --user
 export ATLAS_URL=https://your-atlas-host
 export ATLAS_TOKEN=at_...
 export ATLAS_WORKSPACE=your-workspace-slug        # documents
 export ATLAS_REVIEW_PROJECT=your-review-project   # review (tasks, plans, RFCs)
-app/skills/_cli/atlas info
+app/frontend/skills/_cli/atlas info
 ```
 
 3. Tell your agent what to do: *"ingest report.pdf into ATLAS"*, *"what does ATLAS say about NDVI?"*, *"lint ATLAS"*, *"send this plan for review"* or *"is RFC-0007 approved?"*.
@@ -224,8 +224,8 @@ The running app serves its own docs: **`/docs`** (user guide) and **`/api/docs`*
 | [**PRD**](./docs/PRD.md) | Goals, roles, requirements, milestones, decisions |
 | [**Architecture**](./docs/ARCHITECTURE.md) | Stack, routes, content model, changeset engine, ownership |
 | [**API reference**](./docs/API.md) | Endpoints, changeset body, errors, review flow |
-| [**App README**](./app/README.md) | Setup, environment, layout and commands for developers |
-| [**Agent skills**](./app/skills/) | `atlas-doc-read`, `atlas-doc-write`, `atlas-review-read`, `atlas-review-write`; shared `atlas` CLI in `_cli/`; page conventions |
+| [**App README**](./app/frontend/README.md) | Setup, environment, layout and commands for developers |
+| [**Agent skills**](./app/frontend/skills/) | `atlas-doc-read`, `atlas-doc-write`, `atlas-review-read`, `atlas-review-write`; shared `atlas` CLI in `_cli/`; page conventions |
 
 ---
 
@@ -234,10 +234,10 @@ The running app serves its own docs: **`/docs`** (user guide) and **`/api/docs`*
 | Path | Holds |
 |---|---|
 | `app/` | The Next.js application |
-| `app/src/lib/` | SENTRA sign-in, access, audit, changeset engine, attachments, Markdown, diff |
-| `app/src/app/` | Routes: landing, auth and admin, reader (`[workspace]`), review, RFCs and audit, API (`api/v1`), docs |
-| `app/skills/` | Four agent skills, shared `atlas` CLI (`_cli/`), installer, references |
-| `app/scripts/` | Migrate, seed, SENTRA setup, maintenance |
+| `app/frontend/src/lib/` | SENTRA sign-in, access, audit, changeset engine, attachments, Markdown, diff |
+| `app/frontend/src/app/` | Routes: landing, auth and admin, reader (`[workspace]`), review, RFCs and audit, API (`api/v1`), docs |
+| `app/frontend/skills/` | Four agent skills, shared `atlas` CLI (`_cli/`), installer, references |
+| `app/frontend/scripts/` | Migrate, seed, SENTRA setup, maintenance |
 | `docs/` | PRD, architecture, API reference |
 
 ## Development

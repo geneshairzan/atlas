@@ -276,4 +276,4 @@ curl -s -H "Authorization: Bearer $TOKEN" -o audit.csv "$ATLAS/audit?format=csv&
 
 ## 9. CLI
 
-The agent skills share `app/skills/_cli/atlas`, a stdlib Python client for every route above. `atlas --help` lists commands; `atlas review --help` lists the RFC review commands; `-w <slug>` overrides the workspace.
+The agent skills share `app/frontend/skills/_cli/atlas`, a stdlib Python client for every route above. `atlas --help` lists commands; `atlas review --help` lists the RFC review commands; `-w <slug>` overrides the workspace.

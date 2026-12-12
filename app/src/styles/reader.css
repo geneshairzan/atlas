@@ -84,7 +84,8 @@
 .dn-nav__section > .dn-nav__list .dn-nav__item a { color: var(--dn-fg-light); }
 .dn-nav__section > .dn-nav__list .dn-nav__item a:hover { color: var(--dn-accent); }
 .dn-nav__section > .dn-nav__list .dn-nav__item.is-active a { color: var(--dn-link); }
-.dn-nav__folder > details > .dn-nav__list { padding-left: .6rem; border-left: 1px solid var(--dn-border); margin-left: .6rem; }
+/* Folder contents sit one step in, with a guide line, so each sub-folder level reads as nested. */
+.dn-nav__folder > details > .dn-nav__list { margin: .1rem 0 .2rem 1.1rem; padding-left: .4rem; border-left: 1px solid var(--dn-border); }
 .dn-nav__folder-label { display: flex; align-items: center; cursor: pointer; list-style: none; border-radius: var(--dn-radius); }
 .dn-nav__folder-label::-webkit-details-marker { display: none; }
 .dn-nav__folder-label::after { content: "›"; margin-left: auto; padding: 0 .6rem; color: var(--dn-fg-light); transition: transform .15s; }

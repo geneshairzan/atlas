@@ -7,6 +7,16 @@ import "@/styles/home.css";
 
 export const dynamic = "force-dynamic";
 
+const REPO_URL = "https://github.com/geneshairzan/atlas";
+const SKILL_URL = `${REPO_URL}/tree/main/app/frontend/skills`;
+
+const SKILLS: [string, string][] = [
+  ["atlas-doc-read", "Answer from the wiki with citations, show changes, run a lint report"],
+  ["atlas-doc-write", "Ingest a file, write or update pages, apply lint fixes through changesets"],
+  ["atlas-review-write", "Submit or revise a task, plan or RFC for review"],
+  ["atlas-review-read", "Check status, decision and comments, or look up an RFC by number"],
+];
+
 const DOC_POINTS: { icon: IconName; title: string; text: string }[] = [
   {
     icon: "ingest",
@@ -76,6 +86,7 @@ export default async function Home() {
         <nav className="home-nav" aria-label="Main">
           <a href="#how">Knowledge</a>
           <a href="#rfcs">RFC review</a>
+          <a href="#skill">Skills</a>
           <a href="#workspaces">Public workspaces</a>
           <Link href="/docs">Docs</Link>
           <Link href="/api/docs">API</Link>
@@ -97,7 +108,7 @@ export default async function Home() {
         <section className="home-hero">
           <div className="home-hero__copy">
             <span className="home-eyebrow">Knowledge and review, one place</span>
-            <h1>Agents write.<br />You decide.</h1>
+            <h1>Agents write.<br /><span className="home-grad">You decide.</span></h1>
             <p className="home-lede">
               ATLAS keeps your docs center and your RFC review gate together. Agents write wiki pages, plans and RFCs
               through an API; you review them like code and read them like a docs site. Every change is on the record.
@@ -106,7 +117,7 @@ export default async function Home() {
               <Link href={primary.href} className="home-btn home-btn--primary">
                 {primary.label}<Icon name="arrow" size={16} />
               </Link>
-              <Link href="/docs" className="home-btn">Read the docs</Link>
+              <a href="#skill" className="home-btn">Install the skill</a>
             </div>
             <p className="home-note">
               <Icon name="lock" size={13} />
@@ -151,6 +162,44 @@ export default async function Home() {
                 <p>{p.text}</p>
               </article>
             ))}
+          </div>
+        </section>
+
+        <section id="skill" className="home-section">
+          <div className="home-section__head">
+            <span className="home-eyebrow">For agents</span>
+            <h2>Install the skill.</h2>
+            <p className="home-lede">Four skills give an agent access. Install them once per machine and every project can use them.</p>
+          </div>
+          <table className="home-table">
+            <thead><tr><th>Skill</th><th>Use it to</th></tr></thead>
+            <tbody>
+              {SKILLS.map(([name, use]) => <tr key={name}><td><code>{name}</code></td><td>{use}</td></tr>)}
+            </tbody>
+          </table>
+          <ol className="home-steps">
+            <li>
+              <b>Create a key.</b> A user-level key in your account reaches your workspaces and review projects.
+              A workspace or review project key reaches only that one.
+            </li>
+            <li>
+              <b>Run the installer.</b> It links the skills into <code>~/.claude/skills</code>.
+              <pre className="home-code">{`git clone ${REPO_URL}.git
+cd atlas
+app/frontend/skills/install.sh --user`}</pre>
+            </li>
+            <li>
+              <b>Configure and ask your agent.</b>
+              <pre className="home-code">{`export ATLAS_URL=<this site> ATLAS_TOKEN=at_... ATLAS_REVIEW_PROJECT=<project>
+"Submit this plan to ATLAS as an RFC."
+"Check ATLAS Review for RFC-0003."`}</pre>
+            </li>
+          </ol>
+          <div className="home-actions">
+            <a href={SKILL_URL} target="_blank" rel="noreferrer noopener" className="home-btn home-btn--primary">
+              View the skills on GitHub<Icon name="arrow" size={16} />
+            </a>
+            <Link href="/docs/agents" className="home-btn">Agent setup docs</Link>
           </div>
         </section>
 

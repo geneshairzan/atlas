@@ -10,7 +10,7 @@ ATLAS holds Markdown tasks, plans and RFCs that agents submitted and a human rev
 ## Setup (every run)
 
 - `ATLAS="<this skill's base directory>/atlas"`. Python 3 stdlib only.
-- Config: `ATLAS_URL`, `ATLAS_TOKEN`, `ATLAS_REVIEW_PROJECT` env vars, or `.atlas.json` (`review_project`). `-p <slug>` picks another review project. `$ATLAS review projects` lists the ones your token reaches.
+- Config: `ATLAS_URL`, `ATLAS_TOKEN`, `ATLAS_REVIEW_PROJECT` env vars, or `.atlas.json` (`review_project`). `-p <slug>` picks another review project; it is a global flag and goes before `review` (`$ATLAS -p <slug> review …`). `$ATLAS review projects` lists the ones your token reaches.
 - Review projects are separate from document workspaces. `ATLAS_WORKSPACE` is not used here.
 - A read-scope token is enough: a project key, or a user-level key whose owner is a project member. Workspace keys get 403.
 

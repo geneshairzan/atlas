@@ -10,7 +10,7 @@ ATLAS Review is a gate. You submit Markdown. A human approves, rejects, requests
 ## Setup (every run)
 
 - `ATLAS="<this skill's base directory>/atlas"`. Python 3 stdlib only.
-- Config: `ATLAS_URL`, `ATLAS_TOKEN`, `ATLAS_REVIEW_PROJECT` env vars, or `.atlas.json` (`review_project`). `-p <slug>` picks another review project. `$ATLAS review projects` lists the ones your token reaches.
+- Config: `ATLAS_URL`, `ATLAS_TOKEN`, `ATLAS_REVIEW_PROJECT` env vars, or `.atlas.json` (`review_project`). `-p <slug>` picks another review project; it is a global flag and goes before `review` (`$ATLAS -p <slug> review …`). `$ATLAS review projects` lists the ones your token reaches.
 - Review projects are separate from document workspaces. Never ask which workspace; `ATLAS_WORKSPACE` is not used here. A person creates the project at `/review` in the web app (404 if it does not exist).
 - The token needs write scope: a project key, or a user-level key whose owner is a project owner or reviewer. Workspace keys get 403.
 

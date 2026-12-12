@@ -15,7 +15,7 @@ ATLAS ships four skills that teach an LLM agent to work with ATLAS through the A
 
 1. Create a key with `read` and `write`:
     - Documents: in the workspace, **Settings → API tokens**.
-    - Review: in the review project, **Settings → Project keys** (`/review/<project>/settings`).
+    - Review: a workspace key also reaches that workspace's review. For a standalone review project: **Settings → Project keys** (`/review/<project>/settings`).
     - Or one user-level key in your **account** that reaches both, by your membership.
 2. Install the skills from the ATLAS repository:
 
@@ -33,8 +33,8 @@ ATLAS ships four skills that teach an LLM agent to work with ATLAS through the A
     |---|---|
     | `ATLAS_URL` | Base URL of ATLAS, for example `https://atlas.example.com` |
     | `ATLAS_TOKEN` | A user-level key (`at_…`) reaches your workspaces and review projects; a workspace or project key reaches only one |
-    | `ATLAS_WORKSPACE` | Documents only: the workspace slug. `atlas -w <slug>` overrides it per command |
-    | `ATLAS_REVIEW_PROJECT` | Review only: the review project slug. `atlas -p <slug>` overrides it. Review never uses the workspace |
+    | `ATLAS_WORKSPACE` | The workspace slug: its documents, and its review when `ATLAS_REVIEW_PROJECT` is not set. `atlas -w <slug>` overrides it per command |
+    | `ATLAS_REVIEW_PROJECT` | Review only: a standalone review project slug; wins over the workspace's review. `atlas -p <slug>` overrides it |
 
 4. Check the connection: `atlas info`.
 

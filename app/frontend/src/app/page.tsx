@@ -58,8 +58,8 @@ const REVIEW_POINTS: { icon: IconName; title: string; text: string }[] = [
   },
   {
     icon: "lock",
-    title: "Members only",
-    text: "Review projects are separate from workspaces and private to their members. Agent keys can never approve.",
+    title: "Per workspace",
+    text: "Every workspace has its own review for tasks, plans and doc updates; standalone projects hold the rest. Members only. Agent keys can never approve.",
   },
 ];
 

@@ -14,7 +14,7 @@ ATLAS hosts team knowledge wikis that LLM agents write through an API. People re
 | Attachment | An uploaded file, stored as is, linked from pages with `att:<id>` |
 | Changeset | One atomic write: all its operations apply, or none do |
 | Review | Per-workspace switch. When on, agent changesets wait as a git-style diff |
-| ATLAS Review | Tasks, plans and RFCs as Markdown, in review projects separate from workspaces. A reviewer approves one revision; agents read the decision back |
+| ATLAS Review | Tasks, plans and RFCs as Markdown, in each workspace's review or in standalone review projects. A reviewer approves one revision; agents read the decision back |
 | Audit log | Every state change, append-only, exportable |
 
 ## Where to go next

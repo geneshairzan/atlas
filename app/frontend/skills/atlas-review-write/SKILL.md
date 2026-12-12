@@ -10,9 +10,9 @@ ATLAS Review is a gate. You submit Markdown. A human approves, rejects, requests
 ## Setup (every run)
 
 - `ATLAS="<this skill's base directory>/atlas"`. Python 3 stdlib only.
-- Config: `ATLAS_URL`, `ATLAS_TOKEN`, `ATLAS_REVIEW_PROJECT` env vars, or `.atlas.json` (`review_project`). `-p <slug>` picks another review project; it is a global flag and goes before `review` (`$ATLAS -p <slug> review …`). `$ATLAS review projects` lists the ones your token reaches.
-- Review projects are separate from document workspaces. Never ask which workspace; `ATLAS_WORKSPACE` is not used here. A person creates the project at `/review` in the web app (404 if it does not exist).
-- The token needs write scope: a project key, or a user-level key whose owner is a project owner or reviewer. Workspace keys get 403.
+- Config: `ATLAS_URL`, `ATLAS_TOKEN`, and a target: `ATLAS_REVIEW_PROJECT` (standalone review project) or `ATLAS_WORKSPACE` (the workspace's own review), as env vars or `.atlas.json` (`review_project`, `workspace`). The review project wins when both are set; `-w <slug>` alone picks the workspace's review. `-p <slug>` picks another review project; it is a global flag and goes before `review` (`$ATLAS -p <slug> review …`). `$ATLAS review projects` lists the ones your token reaches.
+- Every workspace has its own review (tasks, plans, RFCs, including reviews of doc updates); it is created on the first submit. Standalone review projects, for work not tied to a workspace, are created by a person at `/review` in the web app (404 if it does not exist).
+- The token needs write scope: a workspace key (its own workspace's review only, not group-scoped), a project key, or a user-level key whose owner is an owner or reviewer there (workspace owner/admin counts as owner). Workspace keys get 403 on standalone projects.
 
 ## Rules
 
@@ -20,7 +20,7 @@ ATLAS Review is a gate. You submit Markdown. A human approves, rejects, requests
 - After submitting, give the user the review `url` and stop. Do not poll in a loop.
 - Do not submit employee personal data (salaries, performance, personal details). Client data and reports are allowed.
 - Do not put secrets, tokens or credentials in the Markdown. Never print or store the token.
-- Review documents are visible to review project members only.
+- Review documents are visible to review project members, and for a workspace's review to that workspace's members.
 
 ## Model
 

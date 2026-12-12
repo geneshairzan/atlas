@@ -463,7 +463,6 @@ func TestReviews(t *testing.T) {
 		if ps := r.body["projects"].([]any); len(ps) != 2 || ps[0].(map[string]any)["role"] != "owner" {
 			t.Fatal(r.raw)
 		}
-		wantStatus(t, f.do("GET", "/api/v1/review/projects", bearer(wsRaw), nil), 403)
 		wantStatus(t, f.do("GET", "/api/v1/review/projects", "", nil), 401)
 		if n, _ := CountWaiting(ctx, pool, reviewer.ID); n < 1 {
 			t.Fatal("waiting")
@@ -493,6 +492,62 @@ func TestReviews(t *testing.T) {
 		wantStatus(t, getDoc("T-1", bearer(raw)), 401)
 	})
 
+	t.Run("workspace review: linked project, workspace members and keys", func(t *testing.T) {
+		wsItems := "/api/v1/w/rv-ws-" + tag + "/review/items"
+		r := f.do("POST", wsItems, bearer(wsRaw), map[string]any{"task_id": "T-ws", "content": "# Docs update\nv1"})
+		wantStatus(t, r, 201)
+		lp, err := store.One[store.ReviewProject](ctx, pool, `SELECT * FROM review_projects WHERE workspace_id = $1`, wsID)
+		if err != nil || lp == nil || lp.Slug != "rv-ws-"+tag || lp.ID == p.ID {
+			t.Fatal(lp, err)
+		}
+		if r.body["url"] != ReviewPath(lp.Slug, "T-ws") {
+			t.Fatal(r.raw)
+		}
+		// Same project by its own slug; the workspace key reaches only this one.
+		wantStatus(t, f.do("GET", "/api/v1/review/"+lp.Slug+"/items/T-ws", bearer(wsRaw), nil), 200)
+		wantStatus(t, f.do("GET", "/api/v1/review/projects", bearer(wsRaw), nil), 200)
+
+		// Workspace role decides: viewer reads, cannot write; non-member 404.
+		testdb.Member(t, pool, wsID, viewer.ID, "viewer")
+		wantStatus(t, f.do("GET", wsItems+"/T-ws", bearer(viewerKey), nil), 200)
+		wantStatus(t, f.do("POST", wsItems, bearer(viewerKey), map[string]any{"task_id": "T-v", "content": "x"}), 403)
+		wantStatus(t, f.do("GET", wsItems+"/T-ws", "cookie:"+f.session(reviewer), nil), 404)
+		testdb.Member(t, pool, wsID, reviewer.ID, "reviewer")
+		if role, _ := GetRole(ctx, pool, lp.ID, reviewer.ID); role != "reviewer" {
+			t.Fatal(role)
+		}
+		if _, err := Decide(ctx, pool, lp, reviewer, lpDoc(t, ctx, pool, lp.ID), "approve", 1, "", m); err != nil {
+			t.Fatal(err)
+		}
+
+		// Another workspace's key: 404 here. Group-scoped key: 403. Unknown workspace: 404.
+		ws2 := testdb.Workspace(t, pool, "rv-ws2-"+tag, "private", false, owner.ID)
+		ws2Raw := "at_ws2_" + tag + testdb.Uniq()
+		if _, err := pool.Exec(ctx, `INSERT INTO api_tokens (workspace_id, name, token_hash, prefix, scopes, group_scope, created_by)
+			VALUES ($1,'rv-ws2',$2,$3,'{read,write}','{g}',$4)`, wsID, access.SHA256(ws2Raw), ws2Raw[:10], owner.ID); err != nil {
+			t.Fatal(err)
+		}
+		wantStatus(t, f.do("GET", wsItems+"/T-ws", bearer(ws2Raw), nil), 403)
+		wantStatus(t, f.do("GET", "/api/v1/w/rv-ws2-"+tag+"/review/items", bearer(wsRaw), nil), 404)
+		wantStatus(t, f.do("GET", "/api/v1/w/nope-"+tag+"/review/items", bearer(ownerKey), nil), 404)
+
+		// Slug taken by a standalone project: the linked one gets slug-<id prefix>.
+		if _, err := CreateProject(ctx, pool, owner, "rv-ws2-"+tag, "squatter", m); err != nil {
+			t.Fatal(err)
+		}
+		ws2p, err := store.One[store.Workspace](ctx, pool, `SELECT * FROM workspaces WHERE id = $1`, ws2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lp2, err := LinkedProject(ctx, pool, ws2p)
+		if err != nil || lp2.Slug != "rv-ws2-"+tag+"-"+ws2[:8] {
+			t.Fatal(lp2, err)
+		}
+		if again, _ := LinkedProject(ctx, pool, ws2p); again.ID != lp2.ID {
+			t.Fatal("LinkedProject must be idempotent")
+		}
+	})
+
 	t.Run("survives deleting a document workspace", func(t *testing.T) {
 		if _, err := pool.Exec(ctx, `DELETE FROM workspaces WHERE id = $1`, wsID); err != nil {
 			t.Fatal(err)
@@ -501,4 +556,13 @@ func TestReviews(t *testing.T) {
 			t.Fatal(len(rows))
 		}
 	})
+}
+
+func lpDoc(t *testing.T, ctx context.Context, pool *pgxpool.Pool, projectID string) string {
+	t.Helper()
+	v, err := Load(ctx, pool, projectID, Key{TaskID: "T-ws"}, false)
+	if err != nil || v == nil {
+		t.Fatal(v, err)
+	}
+	return v.Doc.ID
 }

@@ -24,7 +24,8 @@ func TestOpenAPI(t *testing.T) {
 	paths := obj(t, m["paths"], "paths")
 	for _, p := range []string{"/workspaces", "/w/{slug}", "/w/{slug}/tree", "/w/{slug}/pages/{path}", "/w/{slug}/pages/{path}/history", "/w/{slug}/search",
 		"/w/{slug}/attachments", "/w/{slug}/attachments/{id}", "/w/{slug}/attachments/{id}/raw", "/w/{slug}/changesets", "/w/{slug}/changesets/{number}",
-		"/w/{slug}/audit", "/review/projects", "/review/{project}/items", "/review/{project}/items/{task_id}", "/review/{project}/rfcs/{number}"} {
+		"/w/{slug}/audit", "/review/projects", "/review/{project}/items", "/review/{project}/items/{task_id}", "/review/{project}/rfcs/{number}",
+		"/w/{slug}/review/items", "/w/{slug}/review/items/{task_id}", "/w/{slug}/review/rfcs/{number}"} {
 		if _, ok := paths[p]; !ok {
 			t.Fatalf("openapi path %s missing", p)
 		}

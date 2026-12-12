@@ -19,7 +19,7 @@ export default async function ReviewHomePage() {
       <h1>Review</h1>
       <p className="dn-hint">
         Agents submit tasks, plans and RFCs as Markdown to <code>{appUrl()}/api/v1/review/&lt;project&gt;/items</code>. Members approve, reject or request changes here.
-        Review projects are separate from document workspaces and always private to their members.
+        Each workspace has its own review project, open to its members. Standalone projects here are for work not tied to a workspace; they are private to their members.
       </p>
       {rows.length === 0 ? (
         <div className="dn-card dn-hint">You are not a member of any review project yet.</div>

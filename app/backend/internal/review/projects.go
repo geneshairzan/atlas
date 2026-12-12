@@ -17,6 +17,8 @@ import (
 )
 
 // Review projects are always private: only members and project keys (or members' user-level keys) see anything.
+// A project linked to a workspace (workspace_id) also admits that workspace's members and keys; see the
+// review_access view (migration 0004) for the role mapping.
 
 var Roles = []string{"owner", "reviewer", "viewer"}
 
@@ -31,10 +33,10 @@ func FindProject(ctx context.Context, db store.DB, slug string) (*store.ReviewPr
 	return store.One[store.ReviewProject](ctx, db, `SELECT * FROM review_projects WHERE slug = $1 LIMIT 1`, slug)
 }
 
-// GetRole returns the member role or "" for a non-member.
+// GetRole returns the effective role (review member, or workspace member of a linked project) or "" for neither.
 func GetRole(ctx context.Context, db store.DB, projectID, userID string) (string, error) {
 	var role string
-	err := db.QueryRow(ctx, `SELECT role FROM review_members WHERE project_id = $1 AND user_id = $2 LIMIT 1`, projectID, userID).Scan(&role)
+	err := db.QueryRow(ctx, `SELECT role FROM review_access WHERE project_id = $1 AND user_id = $2 LIMIT 1`, projectID, userID).Scan(&role)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
@@ -70,15 +72,40 @@ type UserProject struct {
 func ListUserProjects(ctx context.Context, db store.DB, userID string) ([]UserProject, error) {
 	return store.All[UserProject](ctx, db, `SELECT p.*, m.role,
 		(SELECT count(*)::int FROM review_documents d WHERE d.project_id = p.id AND d.status = 'submitted') AS waiting
-		FROM review_members m JOIN review_projects p ON p.id = m.project_id WHERE m.user_id = $1 ORDER BY p.name`, userID)
+		FROM review_access m JOIN review_projects p ON p.id = m.project_id WHERE m.user_id = $1 ORDER BY p.name`, userID)
 }
 
 // CountWaiting counts submitted documents across every project where the user can decide (owner or reviewer).
 func CountWaiting(ctx context.Context, db store.DB, userID string) (int, error) {
 	var n int
-	err := db.QueryRow(ctx, `SELECT count(*)::int FROM review_documents d JOIN review_members m ON m.project_id = d.project_id
+	err := db.QueryRow(ctx, `SELECT count(*)::int FROM review_documents d JOIN review_access m ON m.project_id = d.project_id
 		WHERE m.user_id = $1 AND m.role IN ('owner','reviewer') AND d.status = 'submitted'`, userID).Scan(&n)
 	return n, err
+}
+
+// LinkedProject returns the workspace's review project, creating it on first use with the workspace's name,
+// slug (or slug-<id prefix> when that is taken or reserved) and self-approval setting. Access comes from
+// workspace membership, so no review_members row is written.
+func LinkedProject(ctx context.Context, db store.DB, ws *store.Workspace) (*store.ReviewProject, error) {
+	const q = `SELECT * FROM review_projects WHERE workspace_id = $1`
+	if p, err := store.One[store.ReviewProject](ctx, db, q, ws.ID); p != nil || err != nil {
+		return p, err
+	}
+	base := strings.TrimRight(ws.Slug[:min(len(ws.Slug), 31)], "-")
+	for _, slug := range []string{ws.Slug, base + "-" + ws.ID[:8]} {
+		if validateSlug(slug) != "" {
+			continue
+		}
+		// ON CONFLICT covers both a concurrent first use (workspace_id) and a taken slug.
+		if _, err := db.Exec(ctx, `INSERT INTO review_projects (workspace_id, slug, name, allow_self_approval, created_by)
+			VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`, ws.ID, slug, ws.Name, ws.AllowSelfApproval, ws.CreatedBy); err != nil {
+			return nil, err
+		}
+		if p, err := store.One[store.ReviewProject](ctx, db, q, ws.ID); p != nil || err != nil {
+			return p, err
+		}
+	}
+	return nil, errors.New("review: no free project slug for workspace " + ws.Slug)
 }
 
 func CreateProject(ctx context.Context, pool *pgxpool.Pool, user *store.User, slug, name string, meta httpx.Meta) (*store.ReviewProject, error) {

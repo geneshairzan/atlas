@@ -1,7 +1,23 @@
 {
-  "build_id": "2026-12-12-03",
-  "date": "2026-12-12",
+  "build_id": "2026-12-13-01",
+  "date": "2026-12-13",
   "entries": [
+    {
+      "build_id": "2026-12-13-01",
+      "date": "2026-12-13",
+      "title": "Every workspace has its own review",
+      "breaking": false,
+      "changes": [
+        "Each workspace has one linked review project for its tasks, plans and RFCs, including reviews of doc updates. It is created on the first submit. Standalone review projects stay for work not tied to a workspace.",
+        "New: /api/v1/w/{slug}/review/items, /items/{task_id} and /rfcs/{number}. Same contract as /api/v1/review/{project}/...; the linked project also answers on its own slug.",
+        "Auth: workspace members count for their workspace's review (owner/admin -> owner, reviewer -> reviewer, viewer -> viewer). A workspace key reaches its own workspace's review only (not group-scoped); on standalone projects it still gets 403.",
+        "GET /api/v1/review/projects: a workspace key now gets its linked project (was 403); user lists include linked projects of the user's workspaces.",
+        "Migration 0004: review projects created from a workspace in 0003 are linked back to it. New view review_access holds the effective role.",
+        "Web: the workspace Review tab links to its tasks and RFCs inbox.",
+        "CLI 0.4.0: review commands use the workspace's review when no review project is set; -w alone picks it."
+      ],
+      "skill_action": "Reinstall skills. For a workspace's review set ATLAS_WORKSPACE (no ATLAS_REVIEW_PROJECT) or pass -w; a workspace key works for its own workspace's review."
+    },
     {
       "build_id": "2026-12-12-03",
       "date": "2026-12-12",

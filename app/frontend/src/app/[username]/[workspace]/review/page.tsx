@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, count, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { groups } from "@/db/schema";
+import { groups, reviewDocuments, reviewProjects } from "@/db/schema";
 import { requireWorkspaceAccess } from "@/lib/access";
 import { listQueue, queueCounts } from "@/components/review/data";
 import { QUEUE_TABS, STATUS_BADGE, STATUS_LABEL, formatUtc } from "@/components/review/labels";
@@ -26,10 +26,17 @@ export default async function ReviewQueuePage({ params, searchParams }: { params
   const page = Math.max(1, Number(sp.page) || 1);
   const pageSize = 30;
 
-  const [counts, { rows, total }, groupList] = await Promise.all([
+  const [counts, { rows, total }, groupList, [linked]] = await Promise.all([
     queueCounts(ws.id, group),
     listQueue(ws.id, tab.status, group, page, pageSize),
     db.select({ slug: groups.slug, name: groups.name }).from(groups).where(eq(groups.workspaceId, ws.id)).orderBy(asc(groups.position), asc(groups.name)),
+    // Tasks, plans and RFCs: the review project linked to this workspace (created on the first agent submit).
+    db
+      .select({ slug: reviewProjects.slug, waiting: count(reviewDocuments.id) })
+      .from(reviewProjects)
+      .leftJoin(reviewDocuments, and(eq(reviewDocuments.projectId, reviewProjects.id), eq(reviewDocuments.status, "submitted")))
+      .where(eq(reviewProjects.workspaceId, ws.id))
+      .groupBy(reviewProjects.slug),
   ]);
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const qs = (over: Partial<Search>) => {
@@ -46,6 +53,17 @@ export default async function ReviewQueuePage({ params, searchParams }: { params
         Review is <strong>{ws.requireReview ? "on" : "off"}</strong> for this workspace.{" "}
         {ws.requireReview ? "Agent writes wait here until a reviewer approves them." : "Agent writes apply immediately; open items can still be decided."}
       </p>
+
+      <div className="dn-card dn-hint">
+        <strong>Tasks, plans and RFCs.</strong>{" "}
+        {linked ? (
+          <>
+            <Link href={`/review/${linked.slug}`}>Open the inbox</Link> · {linked.waiting} waiting for a decision.
+          </>
+        ) : (
+          <>None yet. Agents submit to <code>/api/v1/w/{slug}/review/items</code> with a key of this workspace.</>
+        )}
+      </div>
 
       <div className="dn-queue__bar">
         <nav className="dn-tabs" aria-label="Changeset status">

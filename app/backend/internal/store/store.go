@@ -129,4 +129,5 @@ type ReviewProject struct {
 	AllowSelfApproval bool      `db:"allow_self_approval" json:"allowSelfApproval"`
 	CreatedBy         *string   `db:"created_by" json:"createdBy"`
 	CreatedAt         time.Time `db:"created_at" json:"createdAt"`
+	WorkspaceID       *string   `db:"workspace_id" json:"workspaceId"` // nil = standalone project
 }

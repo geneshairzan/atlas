@@ -18,7 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Auth is the caller of an /api/v1/review/{project}/... route. Kind: "token" | "user".
+// Auth is the caller of an /api/v1/review/{project}/... or /api/v1/w/{slug}/review/... route. Kind: "token" | "user".
 type Auth struct {
 	Project *store.ReviewProject
 	Actor   audit.Actor
@@ -57,11 +57,41 @@ func ReviewToken(ctx context.Context, db store.DB, r *http.Request) (*store.APIT
 
 // ReviewAuth authenticates a project route (scope "read" or "write") and applies the rate limit:
 //   - project key: this project only
-//   - user-level key: projects where its owner is a member; write needs reviewer or owner
-//   - session: project members; write needs reviewer or owner
+//   - workspace key (not group-scoped): the project linked to its workspace only
+//   - user-level key: projects where its owner has a role; write needs reviewer or owner
+//   - session: users with a role; write needs reviewer or owner
 //
-// Workspace keys 403; anonymous 401; unknown project and no access both 404.
+// Role = review member or, for a linked project, workspace member (GetRole). Workspace keys on any other
+// project 403; anonymous 401; unknown project and no access both 404.
 func ReviewAuth(ctx context.Context, db store.DB, r *http.Request, slug, scope string) (*Auth, error) {
+	return authorize(ctx, db, r, scope, func(string, string) (*store.ReviewProject, error) { return FindProject(ctx, db, slug) })
+}
+
+// WorkspaceReviewAuth is ReviewAuth for the review project linked to workspace wsSlug. The project is created
+// on first use only for a caller with access to the workspace (its key, or a member's key or session).
+func WorkspaceReviewAuth(ctx context.Context, db store.DB, r *http.Request, wsSlug, scope string) (*Auth, error) {
+	return authorize(ctx, db, r, scope, func(tokenWS, userID string) (*store.ReviewProject, error) {
+		ws, _, err := access.FindWorkspaceBySlug(ctx, db, wsSlug)
+		if err != nil || ws == nil {
+			return nil, err
+		}
+		ok := tokenWS == ws.ID
+		if !ok && userID != "" {
+			role, err := access.GetRole(ctx, db, ws.ID, userID)
+			if err != nil {
+				return nil, err
+			}
+			ok = role != ""
+		}
+		if !ok {
+			return store.One[store.ReviewProject](ctx, db, `SELECT * FROM review_projects WHERE workspace_id = $1`, ws.ID)
+		}
+		return LinkedProject(ctx, db, ws)
+	})
+}
+
+// find gets the caller's workspace key workspace id and user id ("" when not applicable).
+func authorize(ctx context.Context, db store.DB, r *http.Request, scope string, find func(tokenWS, userID string) (*store.ReviewProject, error)) (*Auth, error) {
 	t, err := ReviewToken(ctx, db, r)
 	if err != nil {
 		return nil, err
@@ -71,10 +101,17 @@ func ReviewAuth(ctx context.Context, db store.DB, r *http.Request, slug, scope s
 		if err := httpx.EnforceLimit(scope, "token:"+t.ID); err != nil {
 			return nil, err
 		}
-		if t.ReviewProjectID == nil && t.UserID == nil {
-			return nil, httpx.E(403, "forbidden", "Workspace tokens cannot access review")
+		wsKey := t.ReviewProjectID == nil && t.UserID == nil
+		if wsKey && t.GroupScope != nil {
+			return nil, httpx.E(403, "forbidden", "Group-scoped workspace tokens cannot access review")
 		}
-		p, err := FindProject(ctx, db, slug)
+		tokenWS, userID := "", ""
+		if wsKey && t.WorkspaceID != nil {
+			tokenWS = *t.WorkspaceID
+		} else if t.UserID != nil {
+			userID = *t.UserID
+		}
+		p, err := find(tokenWS, userID)
 		if err != nil {
 			return nil, err
 		}
@@ -82,7 +119,14 @@ func ReviewAuth(ctx context.Context, db store.DB, r *http.Request, slug, scope s
 			return nil, hidden()
 		}
 		role := ""
-		if t.ReviewProjectID != nil {
+		if wsKey {
+			if p.WorkspaceID == nil {
+				return nil, httpx.E(403, "forbidden", "Workspace tokens cannot access review")
+			}
+			if t.WorkspaceID == nil || *t.WorkspaceID != *p.WorkspaceID {
+				return nil, hidden()
+			}
+		} else if t.ReviewProjectID != nil {
 			if *t.ReviewProjectID != p.ID {
 				return nil, hidden()
 			}
@@ -116,9 +160,18 @@ func ReviewAuth(ctx context.Context, db store.DB, r *http.Request, slug, scope s
 	if err := httpx.EnforceLimit(scope, "ip:"+httpx.MetaFrom(r).IPOr()); err != nil {
 		return nil, err
 	}
-	p, role, err := RequireAccess(ctx, db, u, slug, "viewer")
+	p, err := find("", u.ID)
 	if err != nil {
 		return nil, err
+	}
+	role := ""
+	if p != nil {
+		if role, err = GetRole(ctx, db, p.ID, u.ID); err != nil {
+			return nil, err
+		}
+	}
+	if p == nil || role == "" {
+		return nil, hidden()
 	}
 	if scope == "write" && !RoleAtLeast(role, "reviewer") {
 		return nil, httpx.E(403, "forbidden", "Viewers cannot submit")
@@ -134,9 +187,21 @@ func Register(mux *http.ServeMux, pool *pgxpool.Pool) {
 	mux.Handle("POST /api/v1/review/{project}/items", httpx.Handle(h.submit))
 	mux.Handle("GET /api/v1/review/{project}/items/{taskId}", httpx.Handle(h.item))
 	mux.Handle("GET /api/v1/review/{project}/rfcs/{number}", httpx.Handle(h.rfc))
+	// The same review, reached through the workspace it is linked to.
+	mux.Handle("GET /api/v1/w/{slug}/review/items", httpx.Handle(h.list))
+	mux.Handle("POST /api/v1/w/{slug}/review/items", httpx.Handle(h.submit))
+	mux.Handle("GET /api/v1/w/{slug}/review/items/{taskId}", httpx.Handle(h.item))
+	mux.Handle("GET /api/v1/w/{slug}/review/rfcs/{number}", httpx.Handle(h.rfc))
 }
 
 type handlers struct{ pool *pgxpool.Pool }
+
+func (h handlers) auth(r *http.Request, scope string) (*Auth, error) {
+	if ws := r.PathValue("slug"); ws != "" {
+		return WorkspaceReviewAuth(r.Context(), h.pool, r, ws, scope)
+	}
+	return ReviewAuth(r.Context(), h.pool, r, r.PathValue("project"), scope)
+}
 
 type projectJSON struct {
 	Slug    string  `json:"slug"`
@@ -164,7 +229,20 @@ func (h handlers) projects(w http.ResponseWriter, r *http.Request) error {
 		httpx.JSON(w, 200, map[string]any{"projects": []projectJSON{{Slug: p.Slug, Name: p.Name, WebURL: ProjectPath(p.Slug)}}})
 		return nil
 	case t != nil && t.UserID == nil:
-		return httpx.E(403, "forbidden", "Workspace tokens cannot access review")
+		// Workspace key: its workspace's linked project.
+		ws, err := store.One[store.Workspace](ctx, h.pool, `SELECT * FROM workspaces WHERE id = $1 AND deleted_at IS NULL`, *t.WorkspaceID)
+		if err != nil {
+			return err
+		}
+		if ws == nil || t.GroupScope != nil {
+			return httpx.E(403, "forbidden", "This workspace token cannot access review")
+		}
+		p, err := LinkedProject(ctx, h.pool, ws)
+		if err != nil {
+			return err
+		}
+		httpx.JSON(w, 200, map[string]any{"projects": []projectJSON{{Slug: p.Slug, Name: p.Name, WebURL: ProjectPath(p.Slug)}}})
+		return nil
 	case t != nil:
 		userID = *t.UserID
 	default:
@@ -193,7 +271,7 @@ func (h handlers) projects(w http.ResponseWriter, r *http.Request) error {
 // list: query status, kind, rfc_no (the RFC and tasks referencing it). Newest first, max 200.
 func (h handlers) list(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
-	a, err := ReviewAuth(ctx, h.pool, r, r.PathValue("project"), "read")
+	a, err := h.auth(r, "read")
 	if err != nil {
 		return err
 	}
@@ -225,7 +303,7 @@ func (h handlers) list(w http.ResponseWriter, r *http.Request) error {
 // submit: body {task_id, content, kind?, rfc_no?}. Same task_id = whole document replaced as a new revision.
 func (h handlers) submit(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
-	a, err := ReviewAuth(ctx, h.pool, r, r.PathValue("project"), "write")
+	a, err := h.auth(r, "write")
 	if err != nil {
 		return err
 	}
@@ -264,7 +342,7 @@ func (h handlers) submit(w http.ResponseWriter, r *http.Request) error {
 // item: status, decision, comments and current content. ?history=1 adds every decision.
 func (h handlers) item(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
-	a, err := ReviewAuth(ctx, h.pool, r, r.PathValue("project"), "read")
+	a, err := h.auth(r, "read")
 	if err != nil {
 		return err
 	}
@@ -287,7 +365,7 @@ func (h handlers) rfc(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	a, err := ReviewAuth(ctx, h.pool, r, r.PathValue("project"), "read")
+	a, err := h.auth(r, "read")
 	if err != nil {
 		return err
 	}

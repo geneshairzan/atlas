@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import {
+import { pgView,
   pgTable,
   pgEnum,
   uuid,
@@ -302,7 +302,16 @@ export const reviewProjects = pgTable("review_projects", {
   allowSelfApproval: boolean("allow_self_approval").notNull().default(false),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: ts("created_at").notNull().defaultNow(),
+  /** Linked document workspace (one review project per workspace); null = standalone project. */
+  workspaceId: uuid("workspace_id").unique().references(() => workspaces.id, { onDelete: "cascade" }),
 });
+
+/** Effective review role: review member, or workspace member of a linked project. Defined in migration 0004. */
+export const reviewAccess = pgView("review_access", {
+  projectId: uuid("project_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  role: text("role").$type<ReviewRole>().notNull(),
+}).existing();
 
 export const reviewMembers = pgTable(
   "review_members",

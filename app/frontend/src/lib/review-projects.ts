@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/db";
-import { apiTokens, reviewDocuments, reviewMembers, reviewProjects, reviewRoleEnum, users, type ReviewProject, type ReviewRole, type User } from "@/db/schema";
+import { apiTokens, reviewAccess, reviewDocuments, reviewMembers, reviewProjects, reviewRoleEnum, users, type ReviewProject, type ReviewRole, type User } from "@/db/schema";
 import { ApiError } from "@/lib/access";
 import { recordAudit, type Actor } from "@/lib/audit";
 import { getSessionUser } from "@/lib/auth";
@@ -28,9 +28,9 @@ export async function findReviewProject(slug: string): Promise<ReviewProject | n
 
 export async function getReviewRole(projectId: string, userId: string): Promise<ReviewRole | null> {
   const [m] = await db
-    .select({ role: reviewMembers.role })
-    .from(reviewMembers)
-    .where(and(eq(reviewMembers.projectId, projectId), eq(reviewMembers.userId, userId)))
+    .select({ role: reviewAccess.role })
+    .from(reviewAccess)
+    .where(and(eq(reviewAccess.projectId, projectId), eq(reviewAccess.userId, userId)))
     .limit(1);
   return m?.role ?? null;
 }
@@ -45,17 +45,17 @@ export async function requireReviewAccess(slug: string, minRole: ReviewRole = "v
   return { project, user, role: role! };
 }
 
-/** Projects the user belongs to, with the number of documents waiting for a decision. */
+/** Projects the user can access (member, or member of the linked workspace), with the number of documents waiting for a decision. */
 export async function listUserProjects(userId: string) {
   return db
     .select({
       project: reviewProjects,
-      role: reviewMembers.role,
+      role: reviewAccess.role,
       waiting: sql<number>`(select count(*)::int from review_documents d where d.project_id = review_projects.id and d.status = 'submitted')`,
     })
-    .from(reviewMembers)
-    .innerJoin(reviewProjects, eq(reviewProjects.id, reviewMembers.projectId))
-    .where(eq(reviewMembers.userId, userId))
+    .from(reviewAccess)
+    .innerJoin(reviewProjects, eq(reviewProjects.id, reviewAccess.projectId))
+    .where(eq(reviewAccess.userId, userId))
     .orderBy(asc(reviewProjects.name));
 }
 
@@ -64,8 +64,8 @@ export async function countWaitingReviews(userId: string): Promise<number> {
   const [r] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(reviewDocuments)
-    .innerJoin(reviewMembers, eq(reviewMembers.projectId, reviewDocuments.projectId))
-    .where(and(eq(reviewMembers.userId, userId), inArray(reviewMembers.role, ["owner", "reviewer"]), eq(reviewDocuments.status, "submitted")));
+    .innerJoin(reviewAccess, eq(reviewAccess.projectId, reviewDocuments.projectId))
+    .where(and(eq(reviewAccess.userId, userId), inArray(reviewAccess.role, ["owner", "reviewer"]), eq(reviewDocuments.status, "submitted")));
   return r?.n ?? 0;
 }
 

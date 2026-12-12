@@ -66,7 +66,7 @@ Errors: `{"error": {"code", "message", "details"}}`.
 
 ## ATLAS Review (tasks, plans, RFCs)
 
-A human review gate for Markdown documents. Separate from workspaces: base path `/api/v1/review/{project}`, config `ATLAS_REVIEW_PROJECT` (`-p`). Project members only (anonymous → 401, no access → 404). Workspace keys get 403; use a project key or a member's user-level key (write needs role owner or reviewer). Keys submit and read; only a signed-in reviewer decides in the web app.
+A human review gate for Markdown documents. Two bases, same endpoints below: `/api/v1/w/{workspace}/review` (the workspace's own review, created on first submit; config `ATLAS_WORKSPACE`, `-w`) and `/api/v1/review/{project}` (standalone review project; config `ATLAS_REVIEW_PROJECT`, `-p`). Members only (anonymous → 401, no access → 404); workspace members count for their workspace's review (owner/admin → owner). A workspace key reaches its own workspace's review only (403 on standalone projects, 404 on other workspaces); otherwise use a project key or a member's user-level key (write needs role owner or reviewer). Keys submit and read; only a signed-in reviewer decides in the web app.
 
 | Method | Path | Scope | `atlas` | Returns |
 |---|---|---|---|---|

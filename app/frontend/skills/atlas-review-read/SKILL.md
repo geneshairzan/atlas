@@ -11,8 +11,8 @@ ATLAS holds Markdown tasks, plans and RFCs that agents submitted and a human rev
 
 - `ATLAS="<this skill's base directory>/atlas"`. Python 3 stdlib only.
 - Config: `ATLAS_URL`, `ATLAS_TOKEN`, `ATLAS_REVIEW_PROJECT` env vars, or `.atlas.json` (`review_project`). `-p <slug>` picks another review project; it is a global flag and goes before `review` (`$ATLAS -p <slug> review …`). `$ATLAS review projects` lists the ones your token reaches.
-- Review projects are separate from document workspaces. `ATLAS_WORKSPACE` is not used here.
-- A read-scope token is enough: a project key, or a user-level key whose owner is a project member. Workspace keys get 403.
+- Target: `ATLAS_REVIEW_PROJECT` (standalone review project) or `ATLAS_WORKSPACE` (the workspace's own review). The review project wins when both are set; `-w <slug>` alone picks the workspace's review.
+- A read-scope token is enough: a workspace key (its own workspace's review only), a project key, or a user-level key whose owner is a member. Workspace keys get 403 on standalone projects.
 
 ## Rules
 
@@ -61,6 +61,6 @@ $ATLAS review list [--status S] [--kind task|rfc] [--rfc N]
 | Exit | Meaning |
 |---|---|
 | 2 + HTTP 401 | Bad or revoked token |
-| 2 + HTTP 403 | Missing scope, or a workspace key (review needs a project key or user-level key) |
+| 2 + HTTP 403 | Missing scope, or a workspace key on a standalone project or another workspace |
 | 2 + HTTP 404 | Not found, or no access to the review project: check `ATLAS_REVIEW_PROJECT` |
 | 4 | Network: check `ATLAS_URL` |

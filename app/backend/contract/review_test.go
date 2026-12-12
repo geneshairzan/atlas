@@ -42,7 +42,12 @@ func TestReviewProjects(t *testing.T) {
 
 	w := seedWorkspace(t, wsOpt{})
 	wtk := seedToken(t, tokOpt{workspace: w.id})
-	c.do(t, "GET", "/api/v1/review/projects", nil, bearer(wtk.raw)).apiErr(t, 403, "forbidden", "Workspace tokens cannot access review")
+	// A workspace key sees its workspace's linked review project (created on first use, same slug).
+	m = c.do(t, "GET", "/api/v1/review/projects", nil, bearer(wtk.raw)).ok(t, 200)
+	eq(t, m, map[string]any{"projects": []any{map[string]any{"slug": w.slug, "name": w.name, "role": nil, "waiting": nil, "web_url": "/review/" + w.slug}}}, "workspace key")
+	m = c.do(t, "POST", "/api/v1/w/"+w.slug+"/review/items", map[string]any{"task_id": "W-1", "content": "# Docs update\n"}, bearer(wtk.raw)).ok(t, 201)
+	eq(t, m["url"], "/review/"+w.slug+"/W-1", "workspace review url")
+	c.do(t, "GET", reviewPath(a, "/items/T-1"), nil, bearer(wtk.raw)).apiErr(t, 403, "forbidden", "Workspace tokens cannot access review")
 	c.do(t, "GET", "/api/v1/review/projects", nil, nil).apiErr(t, 401, "unauthorized", "Authentication required")
 	c.do(t, "GET", "/api/v1/review/projects", nil, bearer("at_unknown")).apiErr(t, 401, "unauthorized", "Invalid token")
 }

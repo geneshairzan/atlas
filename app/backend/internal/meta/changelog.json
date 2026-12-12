@@ -1,7 +1,17 @@
 {
-  "build_id": "2026-12-13-02",
+  "build_id": "2026-12-13-03",
   "date": "2026-12-13",
   "entries": [
+    {
+      "build_id": "2026-12-13-03",
+      "date": "2026-12-13",
+      "title": "Skills moved to the repo root",
+      "breaking": false,
+      "changes": [
+        "The four skills, the atlas CLI and install.sh moved from app/frontend/skills/ to skills/ at the repository root. No API change."
+      ],
+      "skill_action": "Reinstall: run skills/install.sh --user (or --project <dir>) from the repository root. Links to app/frontend/skills/ no longer resolve."
+    },
     {
       "build_id": "2026-12-13-02",
       "date": "2026-12-13",

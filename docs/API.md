@@ -23,6 +23,8 @@ export TOKEN=at_xxxxxxxxxxxxxxxxxxxxxxxx
 curl -s -H "Authorization: Bearer $TOKEN" http://localhost:3100/api/v1/workspaces
 ```
 
+`POST /api/v1/workspaces` `{slug, name?, description?, visibility?}` creates one: user-level key with `write` whose owner has `workspace:create`. The owner becomes owner; default private. 201 returns the workspace; 409 means the slug is taken (or exists and is hidden from you); 403 for workspace keys or no permission. The CLI calls it when a write targets a missing workspace.
+
 ## 1. Authentication
 
 | Method | Use | How |
@@ -221,7 +223,14 @@ curl -s -H "Authorization: Bearer $TOKEN" $ATLAS/changesets/42
 
 ## 7a. ATLAS Review
 
-Tasks, plans and RFCs for a human decision (merged from wreview). Separate from workspaces: paths below are relative to `/api/v1/review/{project}`. Project members only: a project key, a member's user-level key (submit needs reviewer or owner) or a member's session. Anonymous gets 401, workspace keys 403, no access 404. Keys can submit and read; only a signed-in reviewer decides, in the web app.
+Tasks, plans and RFCs for a human decision (merged from wreview). Paths below are relative to either base:
+
+| Base | Project | Who |
+|---|---|---|
+| `/api/v1/w/{slug}/review` | The workspace's own review project, created on first use by a caller with workspace access | Workspace members (owner/admin → owner, reviewer → reviewer, viewer → viewer), the workspace's key (not group-scoped), review members |
+| `/api/v1/review/{project}` | A standalone review project, or a workspace's review by its own slug | Project members: a project key, a member's user-level key or session |
+
+Submit needs reviewer or owner. Anonymous gets 401, a workspace key on a standalone project 403, no access 404. Keys can submit and read; only a signed-in reviewer decides, in the web app.
 
 `GET /api/v1/review/projects` lists the projects the caller reaches: `{projects: [{slug, name, role, waiting, web_url}]}`.
 
@@ -276,4 +285,4 @@ curl -s -H "Authorization: Bearer $TOKEN" -o audit.csv "$ATLAS/audit?format=csv&
 
 ## 9. CLI
 
-The agent skills share `app/frontend/skills/_cli/atlas`, a stdlib Python client for every route above. `atlas --help` lists commands; `atlas review --help` lists the RFC review commands; `-w <slug>` overrides the workspace.
+The agent skills share `skills/_cli/atlas` (repo root), a stdlib Python client for every route above. `atlas --help` lists commands; `atlas review --help` lists the RFC review commands; `-w <slug>` overrides the workspace.

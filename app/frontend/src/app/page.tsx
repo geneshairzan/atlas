@@ -9,7 +9,7 @@ import "@/styles/home.css";
 export const dynamic = "force-dynamic";
 
 const REPO_URL = "https://github.com/geneshairzan/atlas";
-const SKILL_URL = `${REPO_URL}/tree/main/app/frontend/skills`;
+const SKILL_URL = `${REPO_URL}/tree/main/skills`;
 
 const SKILLS: [string, string][] = [
   ["atlas-doc-read", "Answer from the wiki with citations, show changes, run a lint report"],
@@ -188,11 +188,11 @@ export default async function Home() {
               <b>Run the installer.</b> It links the skills into <code>~/.claude/skills</code>.
               <pre className="home-code">{`git clone ${REPO_URL}.git
 cd atlas
-app/frontend/skills/install.sh --user`}</pre>
+skills/install.sh --user`}</pre>
             </li>
             <li>
               <b>Configure and ask your agent.</b>
-              <pre className="home-code">{`export ATLAS_URL=<this site> ATLAS_TOKEN=at_... ATLAS_REVIEW_PROJECT=<project>
+              <pre className="home-code">{`export ATLAS_URL=<this site> ATLAS_TOKEN=at_... ATLAS_WORKSPACE=<workspace>
 "Submit this plan to ATLAS as an RFC."
 "Check ATLAS Review for RFC-0003."`}</pre>
             </li>

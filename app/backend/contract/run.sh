@@ -18,7 +18,7 @@ trap cleanup EXIT
 docker rm -f "$CTR" "$DB" >/dev/null 2>&1 || true
 docker network create "$NET" >/dev/null 2>&1 || true
 
-[ "${NOBUILD:-}" = 1 ] || docker build -q -t "$IMG" "$APPDIR" >/dev/null
+[ "${NOBUILD:-}" = 1 ] || docker build -q --build-context skills="$APPDIR/../skills" -t "$IMG" "$APPDIR" >/dev/null
 
 docker run -d --name "$DB" --network "$NET" -e POSTGRES_PASSWORD=atlas -e POSTGRES_DB=atlas postgres:17-alpine >/dev/null
 DSN="postgres://postgres:atlas@$DB:5432/atlas?sslmode=disable"

@@ -88,7 +88,7 @@ flowchart LR
 | Attachment | An uploaded file (images, PDF, Word, Excel, PowerPoint, text), stored as is and linked with `att:<id>`. No text extraction |
 | Changeset | An ordered list of operations (`upsert`, `delete`, `move`, group operations) that applies fully or not at all |
 | Review | Per-workspace switch. With it on, agent changesets wait for a person to decide |
-| ATLAS Review | Tasks, plans and RFCs submitted as Markdown, in review projects separate from workspaces. A decision binds to one revision. Project members only |
+| ATLAS Review | Tasks, plans and RFCs submitted as Markdown, in each workspace's review (workspace members) or in standalone review projects (project members). A decision binds to one revision |
 | Audit log | Who did what, when, from where; never edited |
 
 The agent skill follows the **LLM wiki** pattern: read each source once, then keep a set of linked pages current.
@@ -148,12 +148,12 @@ Identity comes from [SENTRA](https://auth.smartitechnology.com/docs) (OAuth 2.0 
 2. Install the four skills, then point them at your workspace:
 
 ```bash
-app/frontend/skills/install.sh --user
+skills/install.sh --user
 export ATLAS_URL=https://your-atlas-host
 export ATLAS_TOKEN=at_...
-export ATLAS_WORKSPACE=your-workspace-slug        # documents
-export ATLAS_REVIEW_PROJECT=your-review-project   # review (tasks, plans, RFCs)
-app/frontend/skills/_cli/atlas info
+export ATLAS_WORKSPACE=your-workspace-slug        # documents and the workspace's review (created on first write if missing)
+# export ATLAS_REVIEW_PROJECT=your-review-project # optional: a standalone review project instead
+skills/_cli/atlas info
 ```
 
 3. Tell your agent what to do: *"ingest report.pdf into ATLAS"*, *"what does ATLAS say about NDVI?"*, *"lint ATLAS"*, *"send this plan for review"* or *"is RFC-0007 approved?"*.
@@ -225,7 +225,7 @@ The running app serves its own docs: **`/docs`** (user guide) and **`/api/docs`*
 | [**Architecture**](./docs/ARCHITECTURE.md) | Stack, routes, content model, changeset engine, ownership |
 | [**API reference**](./docs/API.md) | Endpoints, changeset body, errors, review flow |
 | [**App README**](./app/frontend/README.md) | Setup, environment, layout and commands for developers |
-| [**Agent skills**](./app/frontend/skills/) | `atlas-doc-read`, `atlas-doc-write`, `atlas-review-read`, `atlas-review-write`; shared `atlas` CLI in `_cli/`; page conventions |
+| [**Agent skills**](./skills/) | `atlas-doc-read`, `atlas-doc-write`, `atlas-review-read`, `atlas-review-write`; shared `atlas` CLI in `_cli/`; page conventions |
 
 ---
 
@@ -236,7 +236,7 @@ The running app serves its own docs: **`/docs`** (user guide) and **`/api/docs`*
 | `app/` | The Next.js application |
 | `app/frontend/src/lib/` | SENTRA sign-in, access, audit, changeset engine, attachments, Markdown, diff |
 | `app/frontend/src/app/` | Routes: landing, auth and admin, reader (`[workspace]`), review, RFCs and audit, API (`api/v1`), docs |
-| `app/frontend/skills/` | Four agent skills, shared `atlas` CLI (`_cli/`), installer, references |
+| `skills/` | Four agent skills, shared `atlas` CLI (`_cli/`), installer, references |
 | `app/frontend/scripts/` | Migrate, seed, SENTRA setup, maintenance |
 | `docs/` | PRD, architecture, API reference |
 

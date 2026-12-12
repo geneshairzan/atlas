@@ -7,7 +7,7 @@ Multi-workspace knowledge system. Each workspace is a wiki written and maintaine
 | Product spec | [`../docs/PRD.md`](../docs/PRD.md) |
 | Architecture and module contract | [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) |
 | API reference | [`../docs/API.md`](../docs/API.md) |
-| Agent skills | [`skills/`](skills/): `atlas-doc-read`, `atlas-doc-write`, `atlas-review-read`, `atlas-review-write`, CLI in `skills/_cli/atlas` |
+| Agent skills | [`../../skills/`](../../skills/) (repo root): `atlas-doc-read`, `atlas-doc-write`, `atlas-review-read`, `atlas-review-write`, CLI in `skills/_cli/atlas` |
 | Dev URL | http://localhost:3100 |
 
 ## How it works
@@ -77,9 +77,9 @@ Migrations run at container start (`docker-entrypoint.sh`).
 ## Connect an agent
 
 1. In the workspace: Settings, API tokens → create a token with `read` and `write`.
-2. Install the skills: `skills/install.sh --user` (or `--project <dir>`).
-3. Set `ATLAS_URL=http://localhost:3100`, `ATLAS_TOKEN=at_…`, `ATLAS_WORKSPACE=<slug>` (documents) and `ATLAS_REVIEW_PROJECT=<project>` (review).
-4. Check: `skills/_cli/atlas info`.
+2. Install the skills from the repo root: `skills/install.sh --user` (or `--project <dir>`).
+3. Set `ATLAS_URL=http://localhost:3100`, `ATLAS_TOKEN=at_…`, `ATLAS_WORKSPACE=<slug>` (documents and the workspace's review). `ATLAS_REVIEW_PROJECT=<project>` only for a standalone review project.
+4. Check: `skills/_cli/atlas info` (from the repo root).
 5. Install the default `schema` page from `src/lib/templates/schema-page.md` (the skill offers this on first run).
 
 ## Layout

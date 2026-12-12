@@ -1,5 +1,6 @@
 # ATLAS full-stack image (RFC-0001): nginx on PORT routes to Next.js (fe) and the Go API (be), one container.
-# Build context: app/ (docker build -t atlas app)
+# Build context: app/, plus the repo-root skills/ as named context "skills" (docs pages read them at build time):
+#   docker build --build-context skills=skills -t atlas app
 
 FROM golang:1.25-alpine AS be
 WORKDIR /src
@@ -17,6 +18,7 @@ FROM node:22-alpine AS fe
 WORKDIR /app
 COPY --from=fe-deps /app/node_modules ./node_modules
 COPY frontend/ .
+COPY --from=skills . /skills
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 

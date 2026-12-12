@@ -83,10 +83,10 @@ ATLAS has two separate features: **Documents** (workspaces, pages, changeset rev
 | Tables | `review_projects` (slug, name, rfc_seq, allow_self_approval), `review_members` (role owner/reviewer/viewer), `review_documents.project_id`, `review_revisions` (immutable bodies), `review_decisions`, `review_comments`; `api_tokens.review_project_id` for project keys. Migrations `0002_reviews.sql`, `0003_review_projects.sql` |
 | Access | `src/lib/review-projects.ts`: project lookup, roles, `requireReviewAccess` (web), members, project keys. A project needs at least one owner |
 | Logic | `src/lib/reviews.ts`: submit (upsert by task_id, row lock), load, list, decide (reviewer role, revision must be current, self-approval rule), comment, resolve. Audit rows have `workspace_id` null and the project slug in `after`/`before` |
-| API | `src/app/api/v1/_lib/reviews.ts` (`reviewAuth`: project key, member's user-level key or session; workspace keys 403; anonymous 401; no access 404); routes under `api/v1/review`. Submit only; no decision endpoint |
+| API | `src/app/api/v1/_lib/reviews.ts` (`reviewAuth`: project key, member's user-level key or session; workspace keys 403; anonymous 401; no access 404); routes under `api/v1/review`. Served by Go now (`app/backend/internal/review`), which adds `/api/v1/w/{slug}/review/...` for the workspace's linked project (`review_projects.workspace_id`, role from the `review_access` view). Submit only; no decision endpoint |
 | MCP | `submit_review`, `get_review`, `get_rfc`, `list_reviews` in `src/lib/mcp.ts`, argument `project` |
 | UI | `src/app/review/**` (platform top bar, not the workspace shell), server actions for decisions, comments and settings; `ReviewActions` reused with `sticky` and `comment` |
-| Skills | `skills/atlas-review-read`, `skills/atlas-review-write`, `review` commands in `skills/_cli/atlas` (`ATLAS_REVIEW_PROJECT`, `-p`) |
+| Skills | Repo root `skills/atlas-review-read`, `skills/atlas-review-write`, `review` commands in `skills/_cli/atlas` (`ATLAS_WORKSPACE` / `-w` for a workspace's review, `ATLAS_REVIEW_PROJECT` / `-p` for a standalone project) |
 
 `review`, `reviews` and `projects` are reserved slugs (top-level `/review` route). `settings` is a reserved task_id.
 

@@ -20,9 +20,9 @@ ATLAS ships four skills that teach an LLM agent to work with ATLAS through the A
 2. Install the skills from the ATLAS repository:
 
     ```bash
-    app/frontend/skills/install.sh --user              # every project
-    app/frontend/skills/install.sh --project <dir>     # one project
-    app/frontend/skills/install.sh --user --uninstall  # remove
+    skills/install.sh --user              # every project
+    skills/install.sh --project <dir>     # one project
+    skills/install.sh --user --uninstall  # remove
     ```
 
     The installer links all four skills and removes the old single `atlas` skill.

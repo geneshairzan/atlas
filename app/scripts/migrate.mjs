@@ -1,4 +1,4 @@
-// Applies Drizzle migrations from ./drizzle. Runs at container start (docker-entrypoint.sh) and via `npm run db:migrate`.
+// Applies Drizzle migrations from ../be/migrations. Local use via `npm run db:migrate`.
 import path from "node:path";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -39,7 +39,7 @@ async function main() {
         await new Promise((r) => setTimeout(r, 2000));
       }
     }
-    const folder = path.resolve(process.cwd(), "drizzle");
+    const folder = path.resolve(process.cwd(), "../be/migrations");
     console.log(`[migrate] applying migrations from ${folder} to ${target(url)}`);
     await migrate(drizzle(sql), { migrationsFolder: folder });
     console.log("[migrate] done");

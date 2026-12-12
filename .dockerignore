@@ -1,0 +1,12 @@
+.git
+**/.env
+**/.DS_Store
+app/node_modules
+app/.next
+app/storage
+app/tests
+app/*.tsbuildinfo
+be/contract
+reports
+research_notes
+docs

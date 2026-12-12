@@ -228,3 +228,4 @@ Deployment (same model as SENTRA, for Dokploy or any Docker host):
 | Once per environment | `npm run sentra:setup` (from a machine with the env set) |
 | Daily | `npm run maintenance` (cron or scheduled task) |
 | Proxy | Body limit above `MAX_UPLOAD_BYTES` |
+| Split stack (RFC-0001, in progress) | `docker compose up`: nginx (`deploy/nginx.conf`, port `ATLAS_PORT`, default 8000) routes to `fe` (this app) and `be` (Go, `be/`). Paths move to `be` phase by phase; see `docs/rfc/_/RFC-0001-go-backend-nginx-proxy.md` |

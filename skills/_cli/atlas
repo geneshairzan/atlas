@@ -432,8 +432,8 @@ def cmd_review_projects(c: Client, a) -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser(prog="atlas", description="ATLAS API client. Prints JSON.",
-                                epilog="Config: ATLAS_URL, ATLAS_TOKEN, ATLAS_WORKSPACE (documents), "
-                                       "ATLAS_REVIEW_PROJECT (review) or .atlas.json. "
+                                epilog="Config: ATLAS_URL, ATLAS_TOKEN, ATLAS_WORKSPACE (documents and its review), "
+                                       "ATLAS_REVIEW_PROJECT (standalone review project) or .atlas.json. "
                                        "Exit codes: 1 usage/config, 2 HTTP error, 3 conflict, 4 network.")
     p.add_argument("--version", action="version", version=f"atlas {VERSION}")
     p.add_argument("-w", "--workspace", help="workspace slug (overrides ATLAS_WORKSPACE)")

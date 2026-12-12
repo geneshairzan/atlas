@@ -6,7 +6,7 @@ atlas migrate
 
 sed "s/__PORT__/${PORT:-3000}/" /etc/atlas/nginx.conf > /tmp/nginx.conf
 
-PORT=8080 atlas serve &
+HOST=127.0.0.1 PORT=8080 atlas serve &
 PORT=3001 HOSTNAME=127.0.0.1 node server.js &
 nginx -c /tmp/nginx.conf -g 'daemon off;' &
 

@@ -7,12 +7,13 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/aetosky/atlas/be/internal/authn"
 	"github.com/aetosky/atlas/be/internal/httpx"
+	"github.com/aetosky/atlas/be/internal/meta"
+	"github.com/aetosky/atlas/be/internal/review"
+	"github.com/aetosky/atlas/be/internal/web"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
-
-// BuildID is the API/MCP contract version. Bump on any contract change.
-const BuildID = "2026-12-12-03"
 
 func New(pool *pgxpool.Pool) http.Handler {
 	mux := http.NewServeMux()
@@ -24,7 +25,11 @@ func New(pool *pgxpool.Pool) http.Handler {
 			httpx.JSON(w, 503, map[string]string{"status": "error", "db": "disconnected"})
 			return
 		}
-		httpx.JSON(w, 200, map[string]string{"status": "ok", "db": "connected", "build_id": BuildID})
+		httpx.JSON(w, 200, map[string]string{"status": "ok", "db": "connected", "build_id": meta.BuildID})
 	})
+	authn.Register(mux, pool)
+	meta.Register(mux)
+	web.Register(mux, pool)
+	review.Register(mux, pool)
 	return mux
 }

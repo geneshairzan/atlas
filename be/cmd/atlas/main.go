@@ -57,7 +57,8 @@ func serve(ctx context.Context, h http.Handler) error {
 	if port == "" {
 		port = "8080"
 	}
-	srv := &http.Server{Addr: ":" + port, Handler: h, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
+	// HOST=127.0.0.1 in the full-stack image: only nginx and Next.js reach the API, never the network directly.
+	srv := &http.Server{Addr: httpx.Env("HOST") + ":" + port, Handler: h, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)

@@ -5,8 +5,8 @@ import { splitFrontmatter, deriveTitle } from "@/lib/markdown";
 import type { WorkspaceTree, TreePage } from "@/lib/tree";
 
 /**
- * Product documentation at /docs. Markdown lives in src/content/docs; two pages are read from the agent skill
- * so the skill and the site never drift. Pages are prerendered at build time, so the files are not needed at runtime.
+ * Product documentation at /docs. Markdown lives in src/content/docs; two of them are also the agent skills'
+ * reference files (skills/ symlinks to them), so the skill and the site never drift. Pages are prerendered at build time, so the files are not needed at runtime.
  */
 export const DOCS_SLUG = "docs";
 
@@ -15,8 +15,6 @@ type Section = { slug: string; name: string; pages: Entry[] };
 
 const ROOT = process.cwd();
 const C = (f: string) => path.join(ROOT, "src/content/docs", f);
-// Skills live at the repo root (skills/); in the image they are copied to /skills, which is the same relative path from /app.
-const SKILL = (f: string) => path.join(ROOT, "../../skills", f);
 
 const HOME: Entry = { path: "index", file: C("index.md") };
 const SECTIONS: Section[] = [
@@ -38,7 +36,7 @@ const SECTIONS: Section[] = [
     pages: [
       { path: "agents/index", file: C("agents/index.md") },
       { path: "agents/wiki-pattern", file: C("agents/wiki-pattern.md") },
-      { path: "agents/page-conventions", file: SKILL("atlas-doc-write/reference/page-conventions.md") },
+      { path: "agents/page-conventions", file: C("agents/page-conventions.md") },
     ],
   },
   {
@@ -46,7 +44,7 @@ const SECTIONS: Section[] = [
     name: "API",
     pages: [
       { path: "api/index", file: C("api/index.md") },
-      { path: "api/agent-reference", file: SKILL("_cli/reference/api.md") },
+      { path: "api/agent-reference", file: C("api/agent-reference.md") },
     ],
   },
   { slug: "operate", name: "Operate", pages: [{ path: "operate/index", file: C("operate/index.md") }] },

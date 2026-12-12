@@ -3,10 +3,7 @@
 # (for a database on the host, use host.docker.internal instead of localhost).
 services:
   atlas:
-    build:
-      context: .
-      additional_contexts:
-        skills: ../skills
+    build: .
     env_file: frontend/.env
     environment:
       PORT: "3000"

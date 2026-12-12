@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 
-const ROOT = path.join(process.cwd(), "skills");
+const ROOT = path.join(process.cwd(), "../../skills"); // repo-root skills/; tests run from app/frontend
 const SKILLS = ["atlas-doc-read", "atlas-doc-write", "atlas-review-read", "atlas-review-write"];
 const WRITE_CMD = /\$ATLAS\s+(?:-[wp]\s+\S+\s+)?(submit|new-changeset|upload|review\s+submit)\b/;
 

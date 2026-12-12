@@ -3,6 +3,7 @@ import { getSessionUser } from "@/lib/auth";
 import { countPendingReviews } from "@/lib/dashboard";
 import { countWaitingReviews } from "@/lib/review-projects";
 import { AtlasBrand } from "@/components/brand/Logo";
+import { ThemeToggle } from "@/components/reader/ThemeToggle";
 import { AvatarMenu } from "./AvatarMenu";
 import "@/styles/admin.css";
 
@@ -38,6 +39,7 @@ export async function TopBar() {
         </>
       )}
       <span className="dn-topbar__spacer" />
+      <ThemeToggle />
       {user ? (
         <AvatarMenu initial={initial} name={user.name} email={user.email} admin={user.isPlatformAdmin} username={user.username} />
       ) : (

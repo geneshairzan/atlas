@@ -3,6 +3,7 @@ import { getSessionUser } from "@/lib/auth";
 import { listPublicWorkspaces } from "@/lib/workspaces";
 import { AtlasMark } from "@/components/brand/Logo";
 import { Icon, type IconName } from "@/components/landing/icons";
+import { ThemeToggle } from "@/components/reader/ThemeToggle";
 import "@/styles/home.css";
 
 export const dynamic = "force-dynamic";
@@ -92,6 +93,7 @@ export default async function Home() {
           <Link href="/api/docs">API</Link>
         </nav>
         <div className="home-auth">
+          <ThemeToggle />
           {user ? (
             <>
               {user.isPlatformAdmin && <Link href="/admin">Admin</Link>}

@@ -4,7 +4,7 @@ import path from "node:path";
 
 const ROOT = path.join(process.cwd(), "skills");
 const SKILLS = ["atlas-doc-read", "atlas-doc-write", "atlas-review-read", "atlas-review-write"];
-const WRITE_CMD = /\$ATLAS\s+(?:-w\s+\S+\s+)?(submit|new-changeset|upload|review\s+submit)\b/;
+const WRITE_CMD = /\$ATLAS\s+(?:-[wp]\s+\S+\s+)?(submit|new-changeset|upload|review\s+submit)\b/;
 
 describe("ATLAS skills", () => {
   for (const s of SKILLS) {

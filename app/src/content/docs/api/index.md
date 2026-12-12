@@ -46,18 +46,19 @@ There is one write endpoint for content: `POST /changesets`. A changeset holds o
 - A stale `base_revision` returns `409 conflict` with the affected paths.
 - Send an `Idempotency-Key` header to make retries safe.
 
-## RFC review
+## ATLAS Review
 
-Tasks, plans and RFCs use their own endpoints, not changesets:
+Tasks, plans and RFCs live in review projects, not workspaces. Base path: `/api/v1/review`.
 
 | Method | Path | Use |
 |---|---|---|
-| POST | `/reviews` | Submit or revise by `task_id`. Same content again changes nothing |
-| GET | `/reviews?status=&kind=&rfc_no=` | List, newest first |
-| GET | `/reviews/{task_id}` | Status, `approved_is_current`, decision, comments, content |
-| GET | `/rfcs/{number}` | Look up an RFC by number (`7` or `RFC-0007`) |
+| GET | `/review/projects` | Review projects the caller reaches |
+| POST | `/review/{project}/items` | Submit or revise by `task_id`. Same content again changes nothing |
+| GET | `/review/{project}/items?status=&kind=&rfc_no=` | List, newest first |
+| GET | `/review/{project}/items/{task_id}` | Status, `approved_is_current`, decision, comments, content |
+| GET | `/review/{project}/rfcs/{number}` | Look up an RFC by number (`7` or `RFC-0007`) |
 
-- Members only, even in a public workspace. Group-restricted tokens get `403`.
+- Project members only. Use a project key or a member's user-level key; workspace keys get `403`.
 - Keys never approve or reject. A reviewer decides in the web app, one revision at a time.
 
 ## Errors

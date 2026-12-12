@@ -163,16 +163,16 @@ Operations: `upsert` (create or replace page), `delete`, `move`, `group.create`,
 
 ### 5.6a RFC review (merged from wreview)
 
-wreview, a separate review gate for agent-written tasks, plans and RFCs, is merged into ATLAS. Each workspace is one project.
+wreview, a separate review gate for agent-written tasks, plans and RFCs, is merged into ATLAS as a second feature, isolated from document workspaces. Its scope is a **review project** with its own members (owner, reviewer, viewer) and keys.
 
 | ID | Requirement |
 |---|---|
 | RFC-1 | Agents create or update a document by `{task_id, content, kind?, rfc_no?}`. Same `task_id` = new immutable revision; identical content = no change |
-| RFC-2 | Kind `task` or `rfc` (a plan is an rfc). The server allocates `RFC-0001`, `RFC-0002`, … per workspace; a task may reference one. Lookup by number |
+| RFC-2 | Kind `task` or `rfc` (a plan is an rfc). The server allocates `RFC-0001`, `RFC-0002`, … per review project; a task may reference one. Lookup by number |
 | RFC-3 | A reviewer approves, rejects or requests changes on one revision. A newer revision returns the document to `submitted`; `approved_is_current` tells agents whether the approval holds |
 | RFC-4 | Keys can never decide. Only signed-in reviewers, from the web app |
 | RFC-5 | Agent reads return status, decision with reason, unresolved comments and content |
-| RFC-6 | Members only, even in a public workspace. Group-restricted keys are refused |
+| RFC-6 | Review project members only. Project keys reach one project; user-level keys follow membership; workspace keys are refused |
 | RFC-7 | Self-approval: blocked only when the reviewer submitted the revision through their own session. Key-submitted revisions (including the reviewer's own user-level key) count as agent work |
 | RFC-8 | Every submit, decision and comment is audited |
 

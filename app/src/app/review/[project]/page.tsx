@@ -1,25 +1,25 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { requireWorkspaceAccess } from "@/lib/access";
-import { formatRfc, listReviews, reviewCounts } from "@/lib/reviews";
+import { formatRfc, listReviews, projectPath, reviewCounts } from "@/lib/reviews";
+import { requireReviewAccess } from "@/lib/review-projects";
 import { formatUtc } from "@/components/review/labels";
 import { REVIEW_STATUS_BADGE, REVIEW_STATUS_LABEL, REVIEW_TABS } from "@/components/review/review-labels";
 import "@/styles/diff.css";
 
-export const metadata: Metadata = { title: "RFCs" };
+export const metadata: Metadata = { title: "Review" };
 
-type Params = { username: string; workspace: string };
+type Params = { project: string };
 type Search = { tab?: string; kind?: string };
 
 /** Inbox of tasks, plans and RFCs that agents submitted for review. Members only. */
 export default async function RfcInboxPage({ params, searchParams }: { params: Promise<Params>; searchParams: Promise<Search> }) {
-  const { username: owner, workspace: slug } = await params;
-  const base = `/${owner}/${slug}`;
+  const { project: slug } = await params;
+  const base = projectPath(slug);
   const sp = await searchParams;
-  const { workspace: ws } = await requireWorkspaceAccess(slug, { minRole: "viewer", restPath: "rfcs" });
+  const { project, role } = await requireReviewAccess(slug);
   const tab = REVIEW_TABS.find((t) => t.key === sp.tab) ?? REVIEW_TABS[0];
   const kind = sp.kind === "rfc" || sp.kind === "task" ? sp.kind : undefined;
-  const [counts, rows] = await Promise.all([reviewCounts(ws.id), listReviews(ws.id, { status: tab.status ?? undefined, kind })]);
+  const [counts, rows] = await Promise.all([reviewCounts(project.id), listReviews(project.id, { status: tab.status ?? undefined, kind })]);
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const qs = (o: Search) => {
     const p = new URLSearchParams();
@@ -29,7 +29,11 @@ export default async function RfcInboxPage({ params, searchParams }: { params: P
 
   return (
     <div className="dn-page-wide">
-      <h1>RFCs, plans and tasks</h1>
+      <nav className="dn-hint dn-cs__crumbs">
+        <Link href="/review">Review</Link> / {project.name}
+        {role === "owner" && <> · <Link href={`${base}/settings`}>Settings</Link></>}
+      </nav>
+      <h1>{project.name}</h1>
       <p className="dn-hint">
         Agents submit Markdown through the API. You approve, reject or request changes; agents read the decision back by task id or RFC number.
       </p>
@@ -64,7 +68,7 @@ export default async function RfcInboxPage({ params, searchParams }: { params: P
           </thead>
           <tbody>
             {rows.map(({ doc: d, openComments }) => {
-              const href = `${base}/rfcs/${encodeURIComponent(d.taskId)}`;
+              const href = `${base}/${encodeURIComponent(d.taskId)}`;
               return (
                 <tr key={d.id}>
                   <td>

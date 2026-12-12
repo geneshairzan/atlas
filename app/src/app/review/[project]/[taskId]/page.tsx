@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { requireWorkspaceAccess, roleAtLeast } from "@/lib/access";
 import { renderMarkdown } from "@/lib/markdown";
-import { approvedIsCurrent, formatRfc, loadReview } from "@/lib/reviews";
+import { approvedIsCurrent, formatRfc, loadReview, projectPath } from "@/lib/reviews";
+import { requireReviewAccess, reviewRoleAtLeast } from "@/lib/review-projects";
 import { RevisionDiff } from "@/components/reader/RevisionDiff";
 import { ReviewActions } from "@/components/review/ReviewActions";
 import { formatUtc } from "@/components/review/labels";
@@ -11,7 +11,7 @@ import { REVIEW_STATUS_BADGE, REVIEW_STATUS_LABEL } from "@/components/review/re
 import { commentAction, decideAction, resolveAction } from "./actions";
 import "@/styles/diff.css";
 
-type Params = { username: string; workspace: string; taskId: string };
+type Params = { project: string; taskId: string };
 type Search = { rev?: string; diff?: string };
 
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
@@ -19,16 +19,16 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
 }
 
 export default async function ReviewDocumentPage({ params, searchParams }: { params: Promise<Params>; searchParams: Promise<Search> }) {
-  const { username: owner, workspace: slug, taskId: raw } = await params;
+  const { project: slug, taskId: raw } = await params;
   const taskId = decodeURIComponent(raw);
-  const base = `/${owner}/${slug}`;
-  const here = `${base}/rfcs/${encodeURIComponent(taskId)}`;
+  const base = projectPath(slug);
+  const here = `${base}/${encodeURIComponent(taskId)}`;
   const sp = await searchParams;
-  const { workspace: ws, user, role } = await requireWorkspaceAccess(slug, { minRole: "viewer", restPath: `rfcs/${raw}` });
-  const v = await loadReview(ws.id, { taskId }, true);
+  const { project, user, role } = await requireReviewAccess(slug, "viewer", raw);
+  const v = await loadReview(project.id, { taskId }, true);
   if (!v) notFound();
   const d = v.doc;
-  const isReviewer = roleAtLeast(role, "reviewer");
+  const isReviewer = reviewRoleAtLeast(role, "reviewer");
 
   const diffTo = Number(sp.diff) || null;
   const revN = Number(sp.rev) || d.currentRev;
@@ -43,7 +43,7 @@ export default async function ReviewDocumentPage({ params, searchParams }: { par
     if (!a || !b) notFound();
     body = <RevisionDiff oldText={a.content} newText={b.content} oldLabel={`Revision ${a.rev}`} newLabel={`Revision ${b.rev}`} />;
   } else {
-    const r = renderMarkdown(shown.content, { workspaceSlug: slug, pagePath: `rfcs/${taskId}`, urlBase: base });
+    const r = renderMarkdown(shown.content, { workspaceSlug: slug, pagePath: taskId, urlBase: base });
     body = (
       <>
         {revN !== d.currentRev && (
@@ -56,15 +56,15 @@ export default async function ReviewDocumentPage({ params, searchParams }: { par
     );
   }
 
-  const selfSubmitted = !ws.allowSelfApproval && user && v.currentAuthor.authorType === "user" && v.currentAuthor.authorId === user.id;
+  const selfSubmitted = !project.allowSelfApproval && v.currentAuthor.authorType === "user" && v.currentAuthor.authorId === user.id;
   const canDecide = isReviewer && (d.status === "submitted" || d.status === "changes_requested") && revN === d.currentRev && !diffTo;
   const last = v.decisions.at(-1);
-  const bind = (decision: "approve" | "reject" | "request_changes") => decideAction.bind(null, owner, slug, taskId, decision, d.currentRev);
+  const bind = (decision: "approve" | "reject" | "request_changes") => decideAction.bind(null, slug, taskId, decision, d.currentRev);
 
   return (
     <div className="dn-page-wide dn-cs">
       <nav className="dn-hint dn-cs__crumbs">
-        <Link href={`${base}/rfcs`}>RFCs</Link> / {d.kind === "rfc" ? formatRfc(d.rfcNo) : taskId}
+        <Link href="/review">Review</Link> / <Link href={base}>{project.name}</Link> / {d.kind === "rfc" ? formatRfc(d.rfcNo) : taskId}
       </nav>
       <header className="dn-cs__header">
         <h1 className="dn-cs__title">
@@ -148,7 +148,7 @@ export default async function ReviewDocumentPage({ params, searchParams }: { par
               {c.resolved && <span className="dn-badge"> resolved</span>}
               <div style={{ whiteSpace: "pre-wrap" }}>{c.body}</div>
               {isReviewer && (
-                <form action={resolveAction.bind(null, owner, slug, taskId)}>
+                <form action={resolveAction.bind(null, slug, taskId)}>
                   <input type="hidden" name="id" value={c.id} />
                   <input type="hidden" name="resolved" value={c.resolved ? "0" : "1"} />
                   <button className="dn-btn dn-btn--sm">{c.resolved ? "Reopen" : "Resolve"}</button>
@@ -166,7 +166,7 @@ export default async function ReviewDocumentPage({ params, searchParams }: { par
           approve={bind("approve")}
           reject={bind("reject")}
           requestChanges={bind("request_changes")}
-          comment={commentAction.bind(null, owner, slug, taskId)}
+          comment={commentAction.bind(null, slug, taskId)}
           approveDisabledReason={selfSubmitted ? "You submitted this revision. Another reviewer must approve it." : null}
         />
       )}

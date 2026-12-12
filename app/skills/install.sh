@@ -42,4 +42,4 @@ for s in "${SKILLS[@]}"; do
   ln -sfn "$SRC/$s" "$DIR/$s"
   echo "linked $DIR/$s -> $SRC/$s"
 done
-echo "next: set ATLAS_URL, ATLAS_TOKEN, ATLAS_WORKSPACE (or .atlas.json), then: $SRC/_cli/atlas info"
+echo "next: set ATLAS_URL, ATLAS_TOKEN, ATLAS_WORKSPACE (documents) and/or ATLAS_REVIEW_PROJECT (review), or .atlas.json; then: $SRC/_cli/atlas info"

@@ -1,6 +1,6 @@
 ---
 name: atlas-review-read
-description: Read-only access to ATLAS RFC review, the human review gate for tasks, plans and RFCs. Use to check the status, decision and comments of a task, plan or RFC, to look an RFC up by its number (RFC-0007), or to list items by status, kind or RFC. Never submits anything; to submit or revise, use atlas-review-write.
+description: Read-only access to ATLAS Review, the human review gate for tasks, plans and RFCs. Use to check the status, decision and comments of a task, plan or RFC, to look an RFC up by its number (RFC-0007), or to list items by status, kind or RFC. Never submits anything; to submit or revise, use atlas-review-write.
 ---
 
 # atlas-review-read
@@ -10,8 +10,9 @@ ATLAS holds Markdown tasks, plans and RFCs that agents submitted and a human rev
 ## Setup (every run)
 
 - `ATLAS="<this skill's base directory>/atlas"`. Python 3 stdlib only.
-- Config: `ATLAS_URL`, `ATLAS_TOKEN`, `ATLAS_WORKSPACE` env vars, or `.atlas.json`. One workspace = one project. `-w <slug>` picks another workspace.
-- A read-scope token is enough. Group-restricted tokens cannot reach reviews (403).
+- Config: `ATLAS_URL`, `ATLAS_TOKEN`, `ATLAS_REVIEW_PROJECT` env vars, or `.atlas.json` (`review_project`). `-p <slug>` picks another review project. `$ATLAS review projects` lists the ones your token reaches.
+- Review projects are separate from document workspaces. `ATLAS_WORKSPACE` is not used here.
+- A read-scope token is enough: a project key, or a user-level key whose owner is a project member. Workspace keys get 403.
 
 ## Rules
 
@@ -23,6 +24,7 @@ ATLAS holds Markdown tasks, plans and RFCs that agents submitted and a human rev
 ## Commands
 
 ```bash
+$ATLAS review projects                                    # review projects this token reaches
 $ATLAS review get  <task_id> [--history] [--no-content]   # status, decision, comments, content
 $ATLAS review rfc  <n>       [--history] [--no-content]   # look up an RFC: 7 or RFC-0007
 $ATLAS review list [--status S] [--kind task|rfc] [--rfc N]
@@ -59,6 +61,6 @@ $ATLAS review list [--status S] [--kind task|rfc] [--rfc N]
 | Exit | Meaning |
 |---|---|
 | 2 + HTTP 401 | Bad or revoked token |
-| 2 + HTTP 403 | Missing scope, or a group-restricted token |
-| 2 + HTTP 404 | Not found, or no access to the workspace |
+| 2 + HTTP 403 | Missing scope, or a workspace key (review needs a project key or user-level key) |
+| 2 + HTTP 404 | Not found, or no access to the review project: check `ATLAS_REVIEW_PROJECT` |
 | 4 | Network: check `ATLAS_URL` |

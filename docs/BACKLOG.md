@@ -100,7 +100,7 @@ Recommendation: option 1.
 **Status:** done · implemented 2026-12-12
 **Area:** `src/lib/reviews.ts`, `src/app/[username]/[workspace]/rfcs/**`, `src/app/api/v1/w/[slug]/{reviews,rfcs}/**`, `skills/**`
 
-- wreview's review gate for tasks, plans and RFCs now lives in ATLAS. One workspace = one wreview project.
+- wreview's review gate for tasks, plans and RFCs now lives in ATLAS. One wreview project = one ATLAS review project (separate from workspaces since RFC-5).
 - Skills split into `atlas-doc-read`, `atlas-doc-write`, `atlas-review-read`, `atlas-review-write`.
 
 ### Follow-ups
@@ -109,4 +109,7 @@ Recommendation: option 1.
 |---|---|---|
 | RFC-2 | PWA for phone review (wreview was installable; ATLAS is not yet) | pending |
 | RFC-3 | Publish an approved RFC into the wiki as a page | pending |
-| RFC-4 | wreview data import and cutover (freeze, import, verify `rfc_no`, switch skills, retire wreview). Owner: Genesha Irzan | pending |
+| RFC-4 | wreview data import and cutover (freeze, import with `--owner`, verify `rfc_no`, switch skills, retire wreview). Owner: Genesha Irzan | pending |
+| RFC-5 | Decouple review from workspaces: review projects, members, project keys, `/review` UI, `/api/v1/review` API, CLI 0.3.0 | done 2026-12-12 |
+| RFC-6 | Email invites for review project members (today: only people who signed in to ATLAS once) | pending |
+| RFC-7 | Audit view for review projects (rows are recorded with the project slug but no page shows them) | pending |

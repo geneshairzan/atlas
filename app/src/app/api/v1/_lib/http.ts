@@ -64,7 +64,7 @@ export function requireIdentified(auth: ApiAuth): asserts auth is Exclude<ApiAut
  * CSRF guard for cookie-authenticated writes: the Origin (or Referer) host must match the request host or APP_URL.
  * Token requests are not affected.
  */
-export function assertSameOrigin(req: Request, auth: ApiAuth) {
+export function assertSameOrigin(req: Request, auth: Pick<ApiAuth, "kind">) {
   if (auth.kind !== "user") return;
   const origin = req.headers.get("origin") ?? req.headers.get("referer");
   if (!origin) throw new ApiError(403, "csrf", "Missing Origin header");

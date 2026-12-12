@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getSessionUser } from "@/lib/auth";
 import { countPendingReviews } from "@/lib/dashboard";
+import { countWaitingReviews } from "@/lib/review-projects";
 import { AtlasBrand } from "@/components/brand/Logo";
 import { AvatarMenu } from "./AvatarMenu";
 import "@/styles/admin.css";
@@ -8,7 +9,7 @@ import "@/styles/admin.css";
 /** Header for platform pages (dashboard, new workspace, account, admin). Workspace pages use the reader shell. */
 export async function TopBar() {
   const user = await getSessionUser();
-  const pending = user ? await countPendingReviews(user.id) : 0;
+  const [pending, waiting] = user ? await Promise.all([countPendingReviews(user.id), countWaitingReviews(user.id)]) : [0, 0];
   const dashboardHref = user?.username ? `/${user.username}` : "/account";
   const initial = user ? (user.name || user.email || "?").slice(0, 1).toUpperCase() : "";
 
@@ -23,6 +24,14 @@ export async function TopBar() {
             {pending > 0 && (
               <span className="dn-topbar__badge" title={`${pending} pending review${pending === 1 ? "" : "s"}`}>
                 {pending}
+              </span>
+            )}
+          </Link>
+          <Link href="/review" className="dn-topbar__section">
+            Review
+            {waiting > 0 && (
+              <span className="dn-topbar__badge" title={`${waiting} waiting for a decision`}>
+                {waiting}
               </span>
             )}
           </Link>

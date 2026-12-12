@@ -1,16 +1,17 @@
 /**
  * One-off import: wreview Postgres -> ATLAS RFC review. Dry run unless --apply.
- * Each wreview project goes to the ATLAS workspace with the same slug (or --map project=workspace).
- * The workspace must already exist. Keeps every revision, decision, comment, RFC number and timestamp.
- * Documents whose task_id already exists in the workspace are skipped, so a re-run is safe.
+ * Each wreview project goes to the ATLAS review project with the same slug (or --map from=to); missing ones are created.
+ * --owner <email>: ATLAS user added as owner of every project this run creates (else nobody can open them).
+ * Keeps every revision, decision, comment, RFC number and timestamp.
+ * Documents whose task_id already exists in the project are skipped, so a re-run is safe.
  *
- *   WREVIEW_DATABASE_URL=postgres://... npm run import:wreview -- [--apply] [--map demo=my-ws ...]
+ *   WREVIEW_DATABASE_URL=postgres://... npm run import:wreview -- [--apply] [--owner me@example.com] [--map demo=my-project ...]
  */
 import "dotenv/config";
 import postgres from "postgres";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../src/db";
-import { auditEvents, reviewComments, reviewDecisions, reviewDocuments, reviewRevisions, users, workspaces } from "../src/db/schema";
+import { auditEvents, reviewComments, reviewDecisions, reviewDocuments, reviewMembers, reviewProjects, reviewRevisions, users } from "../src/db/schema";
 
 type WDoc = { id: string; task_id: string; kind: "task" | "rfc"; rfc_no: number | null; status: "submitted" | "changes_requested" | "approved" | "rejected"; current_rev: number; approved_rev: number | null; created_at: Date; updated_at: Date };
 
@@ -23,10 +24,11 @@ async function main() {
   args.forEach((a, i) => {
     if (a === "--map") {
       const [from, to] = (args[i + 1] ?? "").split("=");
-      if (!from || !to) throw new Error("--map expects project=workspace");
+      if (!from || !to) throw new Error("--map expects from=to");
       map.set(from, to);
     }
   });
+  const ownerEmail = args.includes("--owner") ? (args[args.indexOf("--owner") + 1] ?? "").toLowerCase() : null;
   const url = process.env.WREVIEW_DATABASE_URL;
   if (!url) throw new Error("WREVIEW_DATABASE_URL is required");
   const src = postgres(url, { max: 2 });
@@ -35,20 +37,25 @@ async function main() {
   // Reviewer and commenter emails -> ATLAS user ids (null when the person has not signed in to ATLAS yet; the label keeps the email).
   const atlasUsers = new Map((await db.select({ id: users.id, email: users.email }).from(users)).map((u) => [u.email.toLowerCase(), u.id]));
   const uid = (email: string) => atlasUsers.get(email.toLowerCase()) ?? null;
+  const ownerId = ownerEmail ? uid(ownerEmail) : null;
+  if (ownerEmail && !ownerId) throw new Error(`--owner ${ownerEmail}: no ATLAS user with this email`);
 
   let totals = { docs: 0, skipped: 0, revisions: 0, decisions: 0, comments: 0 };
   const projects = await src<{ id: string; slug: string; rfc_seq: number }[]>`select id, slug, rfc_seq from projects order by slug`;
   for (const p of projects) {
     const slug = map.get(p.slug) ?? p.slug;
-    const [ws] = await db.select().from(workspaces).where(eq(workspaces.slug, slug)).limit(1);
-    if (!ws) {
-      console.log(`${tag}project ${p.slug}: no ATLAS workspace "${slug}", skipped (create it or pass --map ${p.slug}=<workspace>)`);
-      continue;
-    }
+    const [existing] = await db.select().from(reviewProjects).where(eq(reviewProjects.slug, slug)).limit(1);
+    if (!existing) console.log(`${tag}project ${p.slug}: creating review project "${slug}"${ownerId ? ` owned by ${ownerEmail}` : " with no members (pass --owner)"}`);
     const docs = await src<WDoc[]>`select id, task_id, kind, rfc_no, status, current_rev, approved_rev, created_at, updated_at from documents where project_id = ${p.id} order by created_at`;
     await db.transaction(async (tx) => {
+      // Dry run: a missing project has no id yet; nothing below writes, so a placeholder is enough.
+      let rp = existing ?? { id: "00000000-0000-0000-0000-000000000000", slug };
+      if (!existing && apply) {
+        [rp] = await tx.insert(reviewProjects).values({ slug, name: slug, createdBy: ownerId }).returning();
+        if (ownerId) await tx.insert(reviewMembers).values({ projectId: rp.id, userId: ownerId, role: "owner" });
+      }
       for (const d of docs) {
-        const [exists] = await tx.select({ id: reviewDocuments.id }).from(reviewDocuments).where(and(eq(reviewDocuments.workspaceId, ws.id), eq(reviewDocuments.taskId, d.task_id))).limit(1);
+        const [exists] = await tx.select({ id: reviewDocuments.id }).from(reviewDocuments).where(and(eq(reviewDocuments.projectId, rp.id), eq(reviewDocuments.taskId, d.task_id))).limit(1);
         if (exists) {
           totals.skipped++;
           console.log(`${tag}${p.slug}/${d.task_id}: already in ${slug}, skipped`);
@@ -66,7 +73,7 @@ async function main() {
         if (!apply) continue;
         const [doc] = await tx
           .insert(reviewDocuments)
-          .values({ workspaceId: ws.id, taskId: d.task_id, kind: d.kind, rfcNo: d.rfc_no, title: titleOf(current.content, d.task_id), status: d.status, currentRev: d.current_rev, approvedRev: d.approved_rev, createdAt: d.created_at, updatedAt: d.updated_at })
+          .values({ projectId: rp.id, taskId: d.task_id, kind: d.kind, rfcNo: d.rfc_no, title: titleOf(current.content, d.task_id), status: d.status, currentRev: d.current_rev, approvedRev: d.approved_rev, createdAt: d.created_at, updatedAt: d.updated_at })
           .returning({ id: reviewDocuments.id });
         if (revs.length)
           await tx.insert(reviewRevisions).values(revs.map((r) => ({ documentId: doc.id, rev: r.rev, content: r.content, authorType: "token" as const, authorId: null, authorLabel: r.author, createdAt: r.created_at })));
@@ -77,8 +84,8 @@ async function main() {
       }
       if (apply) {
         // Keep RFC numbering continuous: the next new RFC follows the highest imported one.
-        await tx.update(workspaces).set({ rfcSeq: sql`greatest(${workspaces.rfcSeq}, ${p.rfc_seq}, (select coalesce(max(rfc_no), 0) from ${reviewDocuments} where workspace_id = ${ws.id} and kind = 'rfc'))` }).where(eq(workspaces.id, ws.id));
-        await tx.insert(auditEvents).values({ workspaceId: ws.id, actorType: "system", actorLabel: "import:wreview", action: "review.import", entityType: "workspace", entityId: ws.id, after: { project: p.slug, documents: docs.length } });
+        await tx.update(reviewProjects).set({ rfcSeq: sql`greatest(${reviewProjects.rfcSeq}, ${p.rfc_seq}, (select coalesce(max(rfc_no), 0) from ${reviewDocuments} where project_id = ${rp.id} and kind = 'rfc'))` }).where(eq(reviewProjects.id, rp.id));
+        await tx.insert(auditEvents).values({ workspaceId: null, actorType: "system", actorLabel: "import:wreview", action: "review.import", entityType: "review_project", entityId: rp.id, after: { from: p.slug, project: slug, documents: docs.length } });
       }
     });
   }

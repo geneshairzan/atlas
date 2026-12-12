@@ -102,7 +102,6 @@ export const workspaces = pgTable("workspaces", {
   requireReview: boolean("require_review").notNull().default(true),
   allowSelfApproval: boolean("allow_self_approval").notNull().default(false),
   noindex: boolean("noindex").notNull().default(false),
-  rfcSeq: integer("rfc_seq").notNull().default(0), // last RFC number allocated in this workspace
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   deletedAt: ts("deleted_at"),
   createdAt: ts("created_at").notNull().defaultNow(),
@@ -127,12 +126,13 @@ export const members = pgTable(
 );
 
 /** Raw token format: `at_<random>`; stored as sha256. `prefix` = first 10 chars, for display.
- *  A token belongs to either one workspace (`workspaceId`) or one user (`userId`).
- *  User keys act across every workspace that user is a member of. */
+ *  A token belongs to exactly one of: a workspace (`workspaceId`), a review project (`reviewProjectId`) or a user (`userId`).
+ *  User keys act across every workspace and review project that user is a member of. */
 export const apiTokens = pgTable("api_tokens", {
   id: uuid("id").primaryKey().defaultRandom(),
   workspaceId: uuid("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
   userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+  reviewProjectId: uuid("review_project_id").references(() => reviewProjects.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   tokenHash: text("token_hash").notNull().unique(),
   prefix: text("prefix").notNull(),
@@ -288,15 +288,42 @@ export const reviewKindEnum = pgEnum("review_kind", ["task", "rfc"]);
 export const reviewStatusEnum = pgEnum("review_status", ["submitted", "changes_requested", "approved", "rejected"]);
 export const reviewDecisionEnum = pgEnum("review_decision", ["approved", "changes_requested", "rejected"]);
 
+export const reviewRoleEnum = pgEnum("review_role", ["owner", "reviewer", "viewer"]);
+
 /**
- * RFC review: a task, plan or RFC that an agent submits as Markdown for a human decision.
- * Members only, even in a public workspace. kind "rfc" gets a per-workspace rfcNo; a task may reference one.
+ * ATLAS Review is a separate feature from document workspaces: its own projects, members and tokens.
+ * Always private to project members.
+ */
+export const reviewProjects = pgTable("review_projects", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  rfcSeq: integer("rfc_seq").notNull().default(0), // last RFC number allocated in this project
+  allowSelfApproval: boolean("allow_self_approval").notNull().default(false),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const reviewMembers = pgTable(
+  "review_members",
+  {
+    projectId: uuid("project_id").notNull().references(() => reviewProjects.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    role: reviewRoleEnum("role").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.userId] }), index("review_members_user_idx").on(t.userId)],
+);
+
+/**
+ * A task, plan or RFC that an agent submits as Markdown for a human decision.
+ * kind "rfc" gets a per-project rfcNo; a task may reference one.
  */
 export const reviewDocuments = pgTable(
   "review_documents",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id").notNull().references(() => reviewProjects.id, { onDelete: "cascade" }),
     taskId: text("task_id").notNull(),
     kind: reviewKindEnum("kind").notNull(),
     rfcNo: integer("rfc_no"),
@@ -308,9 +335,9 @@ export const reviewDocuments = pgTable(
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("review_documents_task_uq").on(t.workspaceId, t.taskId),
-    uniqueIndex("review_documents_rfc_uq").on(t.workspaceId, t.rfcNo).where(sql`${t.kind} = 'rfc'`),
-    index("review_documents_status_idx").on(t.workspaceId, t.status, t.updatedAt),
+    uniqueIndex("review_documents_task_uq").on(t.projectId, t.taskId),
+    uniqueIndex("review_documents_rfc_uq").on(t.projectId, t.rfcNo).where(sql`${t.kind} = 'rfc'`),
+    index("review_documents_status_idx").on(t.projectId, t.status, t.updatedAt),
   ],
 );
 
@@ -370,3 +397,5 @@ export type ChangesetOp = typeof changesetOps.$inferSelect;
 export type ApiToken = typeof apiTokens.$inferSelect;
 export type Attachment = typeof attachments.$inferSelect;
 export type ReviewDocument = typeof reviewDocuments.$inferSelect;
+export type ReviewProject = typeof reviewProjects.$inferSelect;
+export type ReviewRole = (typeof reviewRoleEnum.enumValues)[number];

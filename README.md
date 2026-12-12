@@ -55,8 +55,8 @@ Team wikis written by LLM agents through an API, checked as git-style diffs, and
   </tr>
   <tr>
     <td width="50%">
-      <strong>📝 RFC review</strong><br/>
-      Agents submit tasks, plans and RFCs as Markdown. You approve one revision; agents read the decision back by task id or <code>RFC-0007</code>. Formerly wreview.
+      <strong>📝 ATLAS Review</strong><br/>
+      A separate feature with its own review projects. Agents submit tasks, plans and RFCs as Markdown. You approve one revision; agents read the decision back by task id or <code>RFC-0007</code>. Formerly wreview.
     </td>
     <td width="50%">
       <strong>🧩 Four agent skills</strong><br/>
@@ -88,7 +88,7 @@ flowchart LR
 | Attachment | An uploaded file (images, PDF, Word, Excel, PowerPoint, text), stored as is and linked with `att:<id>`. No text extraction |
 | Changeset | An ordered list of operations (`upsert`, `delete`, `move`, group operations) that applies fully or not at all |
 | Review | Per-workspace switch. With it on, agent changesets wait for a person to decide |
-| RFC review | Tasks, plans and RFCs submitted as Markdown. A decision binds to one revision. Members only, even in a public workspace |
+| ATLAS Review | Tasks, plans and RFCs submitted as Markdown, in review projects separate from workspaces. A decision binds to one revision. Project members only |
 | Audit log | Who did what, when, from where; never edited |
 
 The agent skill follows the **LLM wiki** pattern: read each source once, then keep a set of linked pages current.
@@ -151,13 +151,14 @@ Identity comes from [SENTRA](https://auth.smartitechnology.com/docs) (OAuth 2.0 
 app/skills/install.sh --user
 export ATLAS_URL=https://your-atlas-host
 export ATLAS_TOKEN=at_...
-export ATLAS_WORKSPACE=your-workspace-slug
+export ATLAS_WORKSPACE=your-workspace-slug        # documents
+export ATLAS_REVIEW_PROJECT=your-review-project   # review (tasks, plans, RFCs)
 app/skills/_cli/atlas info
 ```
 
 3. Tell your agent what to do: *"ingest report.pdf into ATLAS"*, *"what does ATLAS say about NDVI?"*, *"lint ATLAS"*, *"send this plan for review"* or *"is RFC-0007 approved?"*.
 
-With review on (the default) the agent reports the review link and stops. A reviewer approves the diff in **Review**. Tasks, plans and RFCs wait in **RFCs**.
+With review on (the default) the agent reports the review link and stops. A reviewer approves the diff in **Review**. Tasks, plans and RFCs wait in **Review** at `/review/<project>`.
 
 Prefer to call the API yourself? Every write is one request:
 

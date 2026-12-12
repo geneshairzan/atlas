@@ -61,6 +61,7 @@ export default async function UserDashboardPage({ params }: { params: Promise<Pa
               {isSelf ? "Everything you belong to, with what needs attention." : `@${profile.username} · ${profile.email}`}
             </span>
           </div>
+          {isSelf && <Link href="/review" className="dash-btn">Review</Link>}
           {canCreate && <Link href="/new" className="dash-btn dash-btn--primary">+ Workspace</Link>}
         </header>
 

@@ -66,7 +66,7 @@ Keys come in two shapes: a **workspace key** (`api_tokens.workspace_id`) is boun
 | `/w/[workspace]/_/review`, `_/review/[number]`, `_/audit` | D |
 | `/api/v1/**` except audit | B |
 | `/api/v1/w/[slug]/audit` (+ export) | D |
-| `/[owner]/[workspace]/rfcs`, `rfcs/[taskId]`; `/api/v1/w/[slug]/reviews`, `reviews/[taskId]`, `rfcs/[number]` (RFC review) | D |
+| `/review`, `/review/[project]`, `/review/[project]/[taskId]`, `/review/[project]/settings`; `/api/v1/review/projects`, `/api/v1/review/[project]/items`, `items/[taskId]`, `rfcs/[number]` (ATLAS Review) | D |
 
 Rules:
 - On disk the system folder is `src/app/w/[workspace]/%5F/` (Next.js skips folders that start with `_`; `%5F` is the encoded form and serves `/w/[workspace]/_/…`). Never create `src/app/w/[workspace]/_/`.
@@ -74,18 +74,21 @@ Rules:
 - Pages under `/w/[workspace]/_/…` render inside the C shell. They must work before C lands (the shell only wraps `children`).
 - Private workspace without access: 404 (signed in) or login redirect (anonymous). Never reveal existence.
 
-## 3a. RFC review (merged from wreview)
+## 3a. ATLAS Review (merged from wreview)
+
+ATLAS has two separate features: **Documents** (workspaces, pages, changeset review) and **Review** (tasks, plans, RFCs). Review has no foreign key to `workspaces`.
 
 | Part | Where |
 |---|---|
-| Tables | `review_documents` (task_id, kind, rfc_no, status, current_rev, approved_rev), `review_revisions` (immutable bodies), `review_decisions`, `review_comments`; `workspaces.rfc_seq` allocates RFC numbers. Migration `drizzle/0002_reviews.sql` |
-| Logic | `src/lib/reviews.ts`: submit (upsert by task_id, row lock), load, list, decide (reviewer role, revision must be current, self-approval rule), comment, resolve |
-| API | `src/app/api/v1/_lib/reviews.ts` (`reviewAuth`: members only, group-scoped tokens 403); routes under `api/v1/w/[slug]/reviews` and `rfcs`. Submit only; no decision endpoint |
-| MCP | `submit_review`, `get_review`, `get_rfc`, `list_reviews` in `src/lib/mcp.ts` |
-| UI | `src/app/[username]/[workspace]/rfcs/**`, server actions for decisions and comments; `ReviewActions` reused with `sticky` and `comment` |
-| Skills | `skills/atlas-review-read`, `skills/atlas-review-write`, `review` commands in `skills/_cli/atlas` |
+| Tables | `review_projects` (slug, name, rfc_seq, allow_self_approval), `review_members` (role owner/reviewer/viewer), `review_documents.project_id`, `review_revisions` (immutable bodies), `review_decisions`, `review_comments`; `api_tokens.review_project_id` for project keys. Migrations `0002_reviews.sql`, `0003_review_projects.sql` |
+| Access | `src/lib/review-projects.ts`: project lookup, roles, `requireReviewAccess` (web), members, project keys. A project needs at least one owner |
+| Logic | `src/lib/reviews.ts`: submit (upsert by task_id, row lock), load, list, decide (reviewer role, revision must be current, self-approval rule), comment, resolve. Audit rows have `workspace_id` null and the project slug in `after`/`before` |
+| API | `src/app/api/v1/_lib/reviews.ts` (`reviewAuth`: project key, member's user-level key or session; workspace keys 403; anonymous 401; no access 404); routes under `api/v1/review`. Submit only; no decision endpoint |
+| MCP | `submit_review`, `get_review`, `get_rfc`, `list_reviews` in `src/lib/mcp.ts`, argument `project` |
+| UI | `src/app/review/**` (platform top bar, not the workspace shell), server actions for decisions, comments and settings; `ReviewActions` reused with `sticky` and `comment` |
+| Skills | `skills/atlas-review-read`, `skills/atlas-review-write`, `review` commands in `skills/_cli/atlas` (`ATLAS_REVIEW_PROJECT`, `-p`) |
 
-`rfcs` is a reserved workspace path segment.
+`review`, `reviews` and `projects` are reserved slugs (top-level `/review` route). `settings` is a reserved task_id.
 
 ## 4. Content model
 

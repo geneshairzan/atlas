@@ -2,6 +2,7 @@
 
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
 const slugParam = { name: "slug", in: "path", required: true, schema: { type: "string" }, description: "Workspace slug" };
+const projectParam = { name: "project", in: "path", required: true, schema: { type: "string" }, description: "Review project slug (separate from workspaces)" };
 const err = (description: string) => ({ description, content: { "application/json": { schema: ref("Error") } } });
 const ok = (schema: object, description = "OK") => ({ description, content: { "application/json": { schema } } });
 const readSec = [{ bearer: [] }, { session: [] }, {}];
@@ -398,11 +399,19 @@ const base = {
         responses: { 200: ok({ type: "object", properties: { changeset: ref("Changeset"), files: { type: "array", items: ref("FileChange") } } }), 404: err("Not found") },
       },
     },
-    "/w/{slug}/reviews": {
+    "/review/projects": {
+      get: {
+        summary: "Review projects the caller can reach",
+        description: "A project key sees its project; a user-level key or session sees every project the user belongs to. Workspace keys get 403.",
+        security: writeSec,
+        responses: { 200: ok({ type: "object", properties: { projects: { type: "array", items: { type: "object", properties: { slug: { type: "string" }, name: { type: "string" }, role: { type: ["string", "null"], enum: ["owner", "reviewer", "viewer", null] }, waiting: { type: ["integer", "null"] }, web_url: { type: "string" } } } } } }) },
+      },
+    },
+    "/review/{project}/items": {
       get: {
         summary: "List tasks, plans and RFCs submitted for review (members and keys only)",
-        description: "Members only, even in a public workspace. Group-restricted keys get 403. Newest first, max 200.",
-        parameters: [slugParam, { name: "status", in: "query", schema: { enum: ["submitted", "changes_requested", "approved", "rejected"] } }, { name: "kind", in: "query", schema: { enum: ["task", "rfc"] } }, { name: "rfc_no", in: "query", schema: { type: "integer" }, description: "The RFC and the tasks that reference it" }],
+        description: "Project members, project keys and members' user-level keys only. Workspace keys get 403. Newest first, max 200.",
+        parameters: [projectParam, { name: "status", in: "query", schema: { enum: ["submitted", "changes_requested", "approved", "rejected"] } }, { name: "kind", in: "query", schema: { enum: ["task", "rfc"] } }, { name: "rfc_no", in: "query", schema: { type: "integer" }, description: "The RFC and the tasks that reference it" }],
         security: writeSec,
         responses: { 200: ok({ type: "object", properties: { reviews: { type: "array", items: ref("Review") } } }), 404: err("Not found") },
       },
@@ -410,25 +419,25 @@ const base = {
         summary: "Submit or revise a task, plan or RFC",
         description:
           "Upsert by task_id. A changed body becomes a new immutable revision and returns the document to submitted. " +
-          "Identical content changes nothing, so a retry is safe. Keys can never approve or reject; only a signed-in reviewer decides in the web app.",
-        parameters: [slugParam],
+          "Identical content changes nothing, so a retry is safe. task_id 'settings' is reserved. Keys can never approve or reject; only a signed-in reviewer decides in the web app.",
+        parameters: [projectParam],
         security: writeSec,
         requestBody: { required: true, content: { "application/json": { schema: ref("ReviewInput") } } },
-        responses: { 201: ok(ref("Review"), "Created"), 200: ok(ref("Review"), "Updated or unchanged"), 400: err("Invalid input"), 403: err("Scope, group restriction or role"), 409: err("Concurrent write, retry") },
+        responses: { 201: ok(ref("Review"), "Created"), 200: ok(ref("Review"), "Updated or unchanged"), 400: err("Invalid input"), 403: err("Scope, workspace key or role"), 409: err("Concurrent write, retry") },
       },
     },
-    "/w/{slug}/reviews/{task_id}": {
+    "/review/{project}/items/{task_id}": {
       get: {
         summary: "Read a review: status, decision, comments and current content",
-        parameters: [slugParam, { name: "task_id", in: "path", required: true, schema: { type: "string" } }, { name: "history", in: "query", schema: { type: "boolean" }, description: "Add every decision" }],
+        parameters: [projectParam, { name: "task_id", in: "path", required: true, schema: { type: "string" } }, { name: "history", in: "query", schema: { type: "boolean" }, description: "Add every decision" }],
         security: writeSec,
         responses: { 200: ok(ref("Review")), 404: err("Not found") },
       },
     },
-    "/w/{slug}/rfcs/{number}": {
+    "/review/{project}/rfcs/{number}": {
       get: {
         summary: "Read an RFC by number",
-        parameters: [slugParam, { name: "number", in: "path", required: true, schema: { type: "string" }, description: "7, 0007 or RFC-0007" }],
+        parameters: [projectParam, { name: "number", in: "path", required: true, schema: { type: "string" }, description: "7, 0007 or RFC-0007" }],
         security: writeSec,
         responses: { 200: ok(ref("Review")), 404: err("Not found") },
       },

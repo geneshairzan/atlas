@@ -1,13 +1,13 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { apiTokens, changesets, members, pages, reviewDocuments, users, workspaces, type Role, type Workspace } from "@/db/schema";
+import { apiTokens, changesets, members, pages, users, workspaces, type Role, type Workspace } from "@/db/schema";
 import { roleAtLeast } from "./access";
+import { countWaitingReviews } from "./review-projects";
 
 export type DashboardWorkspace = Workspace & {
   role: Role;
   pending: number;
-  rfcsWaiting: number;
   pages: number;
   changesets: number;
   lastActivity: Date | null;
@@ -137,14 +137,15 @@ export async function getDashboard(userId: string): Promise<DashboardData> {
     .orderBy(asc(workspaces.name));
 
   const base: DashboardWorkspace[] = await Promise.all(
-    rows.map(async (r) => ({ ...r.ws, role: r.role, pending: 0, rfcsWaiting: 0, pages: 0, changesets: 0, lastActivity: null as Date | null, owner: await ownerForWorkspace(r.ws.id, r.ws.createdBy) })),
+    rows.map(async (r) => ({ ...r.ws, role: r.role, pending: 0, pages: 0, changesets: 0, lastActivity: null as Date | null, owner: await ownerForWorkspace(r.ws.id, r.ws.createdBy) })),
   );
-  if (!base.length) return { workspaces: [], totals: { workspaces: 0, pages: 0, pending: 0, rfcsWaiting: 0, changesets: 0 } };
+  // Review projects are independent of workspaces, so a user with no workspace can still have RFCs waiting.
+  if (!base.length) return { workspaces: [], totals: { workspaces: 0, pages: 0, pending: 0, rfcsWaiting: await countWaitingReviews(userId), changesets: 0 } };
 
   const ids = base.map((w) => w.id);
   const byId = new Map(base.map((w) => [w.id, w]));
 
-  const [csAgg, pageAgg, rfcAgg] = await Promise.all([
+  const [csAgg, pageAgg, rfcsWaiting] = await Promise.all([
     db
       .select({
         workspaceId: changesets.workspaceId,
@@ -164,16 +165,8 @@ export async function getDashboard(userId: string): Promise<DashboardData> {
       .from(pages)
       .where(and(inArray(pages.workspaceId, ids), isNull(pages.deletedAt)))
       .groupBy(pages.workspaceId),
-    db
-      .select({ workspaceId: reviewDocuments.workspaceId, n: sql<number>`count(*)::int` })
-      .from(reviewDocuments)
-      .where(and(inArray(reviewDocuments.workspaceId, ids), eq(reviewDocuments.status, "submitted")))
-      .groupBy(reviewDocuments.workspaceId),
+    countWaitingReviews(userId),
   ]);
-  for (const r of rfcAgg) {
-    const w = byId.get(r.workspaceId);
-    if (w) w.rfcsWaiting = r.n;
-  }
 
   for (const a of csAgg) {
     const w = byId.get(a.workspaceId);
@@ -196,7 +189,7 @@ export async function getDashboard(userId: string): Promise<DashboardData> {
       workspaces: base.length,
       pages: base.reduce((n, w) => n + w.pages, 0),
       pending: base.filter((w) => roleAtLeast(w.role, "reviewer")).reduce((n, w) => n + w.pending, 0),
-      rfcsWaiting: base.filter((w) => roleAtLeast(w.role, "reviewer")).reduce((n, w) => n + w.rfcsWaiting, 0),
+      rfcsWaiting,
       changesets: base.reduce((n, w) => n + w.changesets, 0),
     },
   };

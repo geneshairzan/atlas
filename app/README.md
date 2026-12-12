@@ -1,6 +1,6 @@
 # ATLAS
 
-Multi-workspace knowledge system. Each workspace is a wiki written and maintained by an LLM agent through the API. People read, review and administer. Each workspace also holds RFC review: tasks, plans and RFCs agents submit for a human decision (formerly wreview).
+Multi-workspace knowledge system. Each workspace is a wiki written and maintained by an LLM agent through the API. People read, review and administer. A second, separate feature, ATLAS Review, holds tasks, plans and RFCs agents submit for a human decision, in review projects that do not depend on workspaces (formerly wreview).
 
 | | |
 |---|---|
@@ -20,7 +20,7 @@ Multi-workspace knowledge system. Each workspace is a wiki written and maintaine
 | Attachment | Uploaded file, stored as is, linked with `att:<id>` |
 | Changeset | One atomic write by an agent. Applied at once, or pending review |
 | Review | Per-workspace toggle. Git-style diff; approve, reject or request changes |
-| RFC review | `/{owner}/{slug}/rfcs`. Markdown tasks, plans and RFCs; decisions bind to a revision; members only. Code: `src/lib/reviews.ts` |
+| ATLAS Review | `/review/{project}`. Review projects with own members and keys; Markdown tasks, plans and RFCs; decisions bind to a revision. Code: `src/lib/reviews.ts`, `src/lib/review-projects.ts` |
 | Audit log | Every state change, append-only |
 
 ## Sign-in
@@ -78,7 +78,7 @@ Migrations run at container start (`docker-entrypoint.sh`).
 
 1. In the workspace: Settings, API tokens → create a token with `read` and `write`.
 2. Install the skills: `skills/install.sh --user` (or `--project <dir>`).
-3. Set `ATLAS_URL=http://localhost:3100`, `ATLAS_TOKEN=at_…`, `ATLAS_WORKSPACE=<slug>`.
+3. Set `ATLAS_URL=http://localhost:3100`, `ATLAS_TOKEN=at_…`, `ATLAS_WORKSPACE=<slug>` (documents) and `ATLAS_REVIEW_PROJECT=<project>` (review).
 4. Check: `skills/_cli/atlas info`.
 5. Install the default `schema` page from `src/lib/templates/schema-page.md` (the skill offers this on first run).
 

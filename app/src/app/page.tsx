@@ -49,7 +49,7 @@ const REVIEW_POINTS: { icon: IconName; title: string; text: string }[] = [
   {
     icon: "lock",
     title: "Members only",
-    text: "RFCs stay private to workspace members, even in a public workspace. Agent keys can never approve.",
+    text: "Review projects are separate from workspaces and private to their members. Agent keys can never approve.",
   },
 ];
 

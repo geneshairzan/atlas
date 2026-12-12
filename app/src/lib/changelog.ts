@@ -14,6 +14,23 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     build_id: BUILD_ID,
     date: BUILD_DATE,
+    title: "ATLAS Review is separate from workspaces",
+    breaking: true,
+    changes: [
+      "Review now has its own review projects, members (owner, reviewer, viewer) and project keys. It no longer belongs to a document workspace; deleting a workspace never touches review data.",
+      "API moved: /api/v1/w/{slug}/reviews -> /api/v1/review/{project}/items, /reviews/{task_id} -> /items/{task_id}, /rfcs/{number} -> /api/v1/review/{project}/rfcs/{number}. New GET /api/v1/review/projects. Old paths are removed (no redirects).",
+      "Auth: project keys reach their project only; user-level keys reach projects where the owner is a member (submit needs reviewer or owner). Workspace keys get 403. Anonymous gets 401.",
+      "MCP tools submit_review, get_review, get_rfc and list_reviews take 'project' instead of 'slug'.",
+      "Web: /review lists your projects and creates new ones; /review/{project} is the inbox; /review/{project}/settings manages name, self-approval, members and keys. The workspace RFCs tab is removed. Top bar shows a Review badge.",
+      "Migration: every workspace that had review documents became a review project with the same slug, RFC numbers and self-approval setting; members copied (admin -> owner).",
+      "task_id 'settings' is reserved. 'review', 'reviews' and 'projects' are reserved slugs.",
+      "CLI 0.3.0: review commands use ATLAS_REVIEW_PROJECT (or review_project in .atlas.json, -p/--project), not ATLAS_WORKSPACE. New 'atlas review projects'.",
+    ],
+    skill_action: "Set ATLAS_REVIEW_PROJECT for atlas-review-read and atlas-review-write. Use a project key or a user-level key; workspace keys no longer work for review.",
+  },
+  {
+    build_id: "2026-12-12-02",
+    date: "2026-12-12",
     title: "RFC review (wreview merged in) + four skills",
     changes: [
       "New RFC review module: agents submit tasks, plans and RFCs as Markdown; a signed-in reviewer approves, rejects, requests changes or comments. wreview is merged into ATLAS.",

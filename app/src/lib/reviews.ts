@@ -7,19 +7,21 @@ import {
   reviewDecisions,
   reviewDocuments,
   reviewRevisions,
+  reviewProjects,
   reviewStatusEnum,
-  workspaces,
   type ReviewDocument,
+  type ReviewProject,
   type User,
-  type Workspace,
 } from "@/db/schema";
-import { ApiError, getRole, roleAtLeast } from "@/lib/access";
+import { ApiError } from "@/lib/access";
+import { getReviewRole, reviewRoleAtLeast } from "@/lib/review-projects";
 import { recordAudit, type Actor } from "@/lib/audit";
 import { deriveTitle } from "@/lib/changesets/content";
 import type { RequestMeta } from "@/lib/request";
 
 /**
- * RFC review: agents submit a task, plan or RFC as Markdown; a human approves, rejects or requests changes.
+ * ATLAS Review: agents submit a task, plan or RFC as Markdown; a human approves, rejects or requests changes.
+ * Scoped to a review project, not a document workspace. Audit rows carry workspace_id null and the project slug.
  * Ported from wreview. Rules kept: revisions are immutable, a decision binds to one revision,
  * a new revision returns the document to "submitted", only signed-in reviewers decide.
  */
@@ -30,7 +32,8 @@ export const MAX_REVIEW_CHARS = 1 << 20;
 const MAX_NOTE = 10_000;
 
 const SubmitSchema = z.object({
-  task_id: z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/, "task_id must match [A-Za-z0-9._:-]{1,128}"),
+  // "settings" is the project settings page at /review/{project}/settings.
+  task_id: z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/, "task_id must match [A-Za-z0-9._:-]{1,128}").refine((t) => t !== "settings", "task_id 'settings' is reserved"),
   kind: z.enum(["task", "rfc"]).default("task"),
   rfc_no: z.number().int().positive().nullish(),
   content: z
@@ -42,10 +45,11 @@ const SubmitSchema = z.object({
 export type SubmitReviewInput = z.input<typeof SubmitSchema>;
 
 export const formatRfc = (n: number | null) => (n == null ? null : `RFC-${String(n).padStart(4, "0")}`);
-export const reviewPath = (base: string, taskId: string) => `${base}/rfcs/${encodeURIComponent(taskId)}`;
+export const projectPath = (slug: string) => `/review/${slug}`;
+export const reviewPath = (slug: string, taskId: string) => `${projectPath(slug)}/${encodeURIComponent(taskId)}`;
 
 /** Upsert by task_id. Same content again changes nothing (retries are safe without an idempotency table). */
-export async function submitReview(ws: Workspace, actor: Actor, input: unknown, meta?: RequestMeta) {
+export async function submitReview(p: ReviewProject, actor: Actor, input: unknown, meta?: RequestMeta) {
   const parsed = SubmitSchema.safeParse(input);
   if (!parsed.success) throw new ApiError(400, "invalid", parsed.error.issues.map((i) => i.message).join("; "));
   const rq = parsed.data;
@@ -55,7 +59,7 @@ export async function submitReview(ws: Workspace, actor: Actor, input: unknown, 
       const [doc] = await tx
         .select()
         .from(reviewDocuments)
-        .where(and(eq(reviewDocuments.workspaceId, ws.id), eq(reviewDocuments.taskId, rq.task_id)))
+        .where(and(eq(reviewDocuments.projectId, p.id), eq(reviewDocuments.taskId, rq.task_id)))
         .for("update")
         .limit(1);
 
@@ -63,15 +67,15 @@ export async function submitReview(ws: Workspace, actor: Actor, input: unknown, 
         let rfcNo = rq.rfc_no ?? null;
         if (rq.kind === "rfc") {
           if (rq.rfc_no != null) throw new ApiError(400, "invalid", "rfc_no is allocated by the server for kind rfc");
-          const [w] = await tx.update(workspaces).set({ rfcSeq: sql`${workspaces.rfcSeq} + 1` }).where(eq(workspaces.id, ws.id)).returning({ n: workspaces.rfcSeq });
+          const [w] = await tx.update(reviewProjects).set({ rfcSeq: sql`${reviewProjects.rfcSeq} + 1` }).where(eq(reviewProjects.id, p.id)).returning({ n: reviewProjects.rfcSeq });
           rfcNo = w.n;
         }
         const [created] = await tx
           .insert(reviewDocuments)
-          .values({ workspaceId: ws.id, taskId: rq.task_id, kind: rq.kind, rfcNo, title: deriveTitle(rq.content, rq.task_id, rq.task_id) })
+          .values({ projectId: p.id, taskId: rq.task_id, kind: rq.kind, rfcNo, title: deriveTitle(rq.content, rq.task_id, rq.task_id) })
           .returning();
         await tx.insert(reviewRevisions).values({ documentId: created.id, rev: 1, content: rq.content, ...author });
-        await recordAudit({ workspaceId: ws.id, actor, action: "review.submit", entityType: "review", entityId: created.id, after: { task_id: rq.task_id, kind: rq.kind, rfc_no: rfcNo, revision: 1 }, meta }, tx);
+        await recordAudit({ workspaceId: null, actor, action: "review.submit", entityType: "review", entityId: created.id, after: { project: p.slug, task_id: rq.task_id, kind: rq.kind, rfc_no: rfcNo, revision: 1 }, meta }, tx);
         return { doc: created, created: true, revisionCreated: true };
       }
 
@@ -102,7 +106,7 @@ export async function submitReview(ws: Workspace, actor: Actor, input: unknown, 
         })
         .where(eq(reviewDocuments.id, doc.id))
         .returning();
-      await recordAudit({ workspaceId: ws.id, actor, action: "review.revise", entityType: "review", entityId: doc.id, before: { revision: doc.currentRev, status: doc.status }, after: { revision: rev, status: "submitted" }, meta }, tx);
+      await recordAudit({ workspaceId: null, actor, action: "review.revise", entityType: "review", entityId: doc.id, before: { revision: doc.currentRev, status: doc.status }, after: { project: p.slug, revision: rev, status: "submitted" }, meta }, tx);
       return { doc: u, created: false, revisionCreated: true };
     });
   } catch (e) {
@@ -116,14 +120,14 @@ export async function submitReview(ws: Workspace, actor: Actor, input: unknown, 
 export type ReviewView = Awaited<ReturnType<typeof loadReview>>;
 
 /** One document with current content, latest decision, comments; full adds decision history and every revision. */
-export async function loadReview(wsId: string, key: { taskId: string } | { rfcNo: number } | { id: string }, full = false) {
+export async function loadReview(projectId: string, key: { taskId: string } | { rfcNo: number } | { id: string }, full = false) {
   const cond: SQL =
     "taskId" in key
       ? eq(reviewDocuments.taskId, key.taskId)
       : "rfcNo" in key
         ? and(eq(reviewDocuments.kind, "rfc"), eq(reviewDocuments.rfcNo, key.rfcNo))!
         : eq(reviewDocuments.id, key.id);
-  const [doc] = await db.select().from(reviewDocuments).where(and(eq(reviewDocuments.workspaceId, wsId), cond)).limit(1);
+  const [doc] = await db.select().from(reviewDocuments).where(and(eq(reviewDocuments.projectId, projectId), cond)).limit(1);
   if (!doc) return null;
   const [decisions, comments, revisions] = await Promise.all([
     db.select().from(reviewDecisions).where(eq(reviewDecisions.documentId, doc.id)).orderBy(asc(reviewDecisions.id)),
@@ -138,8 +142,8 @@ export async function loadReview(wsId: string, key: { taskId: string } | { rfcNo
   return { doc, content: current.content, currentAuthor: current, decisions, comments, revisions };
 }
 
-export async function listReviews(wsId: string, f: { status?: ReviewStatus; kind?: "task" | "rfc"; rfcNo?: number } = {}, limit = 200) {
-  const conds: SQL[] = [eq(reviewDocuments.workspaceId, wsId)];
+export async function listReviews(projectId: string, f: { status?: ReviewStatus; kind?: "task" | "rfc"; rfcNo?: number } = {}, limit = 200) {
+  const conds: SQL[] = [eq(reviewDocuments.projectId, projectId)];
   if (f.status) conds.push(eq(reviewDocuments.status, f.status));
   if (f.kind) conds.push(eq(reviewDocuments.kind, f.kind));
   if (f.rfcNo) conds.push(eq(reviewDocuments.rfcNo, f.rfcNo)); // the RFC and the tasks that reference it
@@ -155,11 +159,11 @@ export async function listReviews(wsId: string, f: { status?: ReviewStatus; kind
     .limit(limit);
 }
 
-export async function reviewCounts(wsId: string): Promise<Record<ReviewStatus, number>> {
+export async function reviewCounts(projectId: string): Promise<Record<ReviewStatus, number>> {
   const rows = await db
     .select({ status: reviewDocuments.status, n: sql<number>`count(*)::int` })
     .from(reviewDocuments)
-    .where(eq(reviewDocuments.workspaceId, wsId))
+    .where(eq(reviewDocuments.projectId, projectId))
     .groupBy(reviewDocuments.status);
   const out = Object.fromEntries(REVIEW_STATUSES.map((s) => [s, 0])) as Record<ReviewStatus, number>;
   for (const r of rows) out[r.status] = r.n;
@@ -213,8 +217,8 @@ export function reviewListJson(r: Awaited<ReturnType<typeof listReviews>>[number
   };
 }
 
-async function requireReviewer(ws: Workspace, user: User) {
-  if (!roleAtLeast(await getRole(ws.id, user.id), "reviewer")) throw new ApiError(403, "forbidden", "Reviewer role required");
+async function requireReviewer(p: ReviewProject, user: User) {
+  if (!reviewRoleAtLeast(await getReviewRole(p.id, user.id), "reviewer")) throw new ApiError(403, "forbidden", "Reviewer role required");
 }
 
 const DECISIONS = { approve: "approved", reject: "rejected", request_changes: "changes_requested" } as const;
@@ -224,8 +228,8 @@ export type DecisionInput = keyof typeof DECISIONS;
  * Human-only: callers reach this from server actions with a session user, never from a token route.
  * `revision` must be the one the reviewer read; a newer revision returns 409.
  */
-export async function decideReview(ws: Workspace, reviewer: User, docId: string, decision: DecisionInput, revision: number, reason: string, meta?: RequestMeta) {
-  await requireReviewer(ws, reviewer);
+export async function decideReview(p: ReviewProject, reviewer: User, docId: string, decision: DecisionInput, revision: number, reason: string, meta?: RequestMeta) {
+  await requireReviewer(p, reviewer);
   const status = DECISIONS[decision];
   reason = reason.trim();
   if (status !== "approved" && !reason) throw new ApiError(400, "invalid", "A reason is required to reject or request changes");
@@ -234,12 +238,12 @@ export async function decideReview(ws: Workspace, reviewer: User, docId: string,
     const [doc] = await tx
       .select()
       .from(reviewDocuments)
-      .where(and(eq(reviewDocuments.id, docId), eq(reviewDocuments.workspaceId, ws.id)))
+      .where(and(eq(reviewDocuments.id, docId), eq(reviewDocuments.projectId, p.id)))
       .for("update")
       .limit(1);
     if (!doc) throw new ApiError(404, "not_found", "Document not found");
     if (revision !== doc.currentRev) throw new ApiError(409, "stale", "The document has a newer revision. Reload and review it.", { current_revision: doc.currentRev });
-    if (status === "approved" && !ws.allowSelfApproval) {
+    if (status === "approved" && !p.allowSelfApproval) {
       // Only a person submitting through their own session counts as self; agent tokens (even your own key) do not.
       const [rev] = await tx.select().from(reviewRevisions).where(and(eq(reviewRevisions.documentId, doc.id), eq(reviewRevisions.rev, doc.currentRev)));
       if (rev.authorType === "user" && rev.authorId === reviewer.id) throw new ApiError(403, "self_approval", "You submitted this revision. Another reviewer must approve it.");
@@ -251,39 +255,31 @@ export async function decideReview(ws: Workspace, reviewer: User, docId: string,
       .where(eq(reviewDocuments.id, doc.id))
       .returning();
     await recordAudit(
-      { workspaceId: ws.id, actor: { type: "user", id: reviewer.id, label: reviewer.email }, action: `review.${decision}`, entityType: "review", entityId: doc.id, before: { status: doc.status }, after: { status, revision: doc.currentRev, reason: reason || undefined }, meta },
+      { workspaceId: null, actor: { type: "user", id: reviewer.id, label: reviewer.email }, action: `review.${decision}`, entityType: "review", entityId: doc.id, before: { status: doc.status }, after: { project: p.slug, status, revision: doc.currentRev, reason: reason || undefined }, meta },
       tx,
     );
     return u;
   });
 }
 
-export async function addReviewComment(ws: Workspace, user: User, docId: string, body: string, meta?: RequestMeta) {
-  await requireReviewer(ws, user);
+export async function addReviewComment(p: ReviewProject, user: User, docId: string, body: string, meta?: RequestMeta) {
+  await requireReviewer(p, user);
   body = body.trim();
   if (!body || body.length > MAX_NOTE) throw new ApiError(400, "invalid", "Comment is required (max 10000 characters)");
-  const [doc] = await db.select().from(reviewDocuments).where(and(eq(reviewDocuments.id, docId), eq(reviewDocuments.workspaceId, ws.id))).limit(1);
+  const [doc] = await db.select().from(reviewDocuments).where(and(eq(reviewDocuments.id, docId), eq(reviewDocuments.projectId, p.id))).limit(1);
   if (!doc) throw new ApiError(404, "not_found", "Document not found");
   const [c] = await db.insert(reviewComments).values({ documentId: doc.id, rev: doc.currentRev, body, authorId: user.id, authorLabel: user.email }).returning();
-  await recordAudit({ workspaceId: ws.id, actor: { type: "user", id: user.id, label: user.email }, action: "review.comment", entityType: "review", entityId: doc.id, after: { comment: c.id, revision: doc.currentRev }, meta });
+  await recordAudit({ workspaceId: null, actor: { type: "user", id: user.id, label: user.email }, action: "review.comment", entityType: "review", entityId: doc.id, after: { project: p.slug, comment: c.id, revision: doc.currentRev }, meta });
   return c;
 }
 
-export async function resolveReviewComment(ws: Workspace, user: User, commentId: number, resolved: boolean) {
-  await requireReviewer(ws, user);
+export async function resolveReviewComment(p: ReviewProject, user: User, commentId: number, resolved: boolean) {
+  await requireReviewer(p, user);
   const [row] = await db
     .update(reviewComments)
     .set({ resolved })
-    .where(and(eq(reviewComments.id, commentId), sql`${reviewComments.documentId} in (select id from ${reviewDocuments} where ${reviewDocuments.workspaceId} = ${ws.id})`))
+    .where(and(eq(reviewComments.id, commentId), sql`${reviewComments.documentId} in (select id from ${reviewDocuments} where ${reviewDocuments.projectId} = ${p.id})`))
     .returning();
   if (!row) throw new ApiError(404, "not_found", "Comment not found");
   return row;
-}
-
-export async function pendingReviewCount(wsId: string): Promise<number> {
-  const [r] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(reviewDocuments)
-    .where(and(eq(reviewDocuments.workspaceId, wsId), eq(reviewDocuments.status, "submitted")));
-  return r?.n ?? 0;
 }

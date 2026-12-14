@@ -105,8 +105,16 @@ The agent skill follows the **LLM wiki** pattern: read each source once, then ke
 
 Needs Node 20+, PostgreSQL and a SENTRA instance for sign-in.
 
+One command, once `.env` is set (Docker required; starts Postgres, the Go API and Next.js, runs migrations):
+
 ```bash
-cd app
+script/dev.sh                  # http://localhost:3100
+```
+
+Step by step:
+
+```bash
+cd app/frontend
 npm install
 cp .env.example .env           # set DATABASE_URL, SENTRA_URL, SENTRA_API_KEY
 npm run db:migrate             # apply migrations

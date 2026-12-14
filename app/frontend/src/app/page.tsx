@@ -3,6 +3,8 @@ import { getSessionUser } from "@/lib/auth";
 import { AtlasMark } from "@/components/brand/Logo";
 import { Icon, type IconName } from "@/components/landing/icons";
 import { CopyButton } from "@/components/landing/CopyButton";
+import { HeroBackdrop } from "@/components/landing/HeroBackdrop";
+import { ConvergeBackdrop, KnowledgeGraph, RevisionTrail } from "@/components/landing/Motifs";
 import { appUrl } from "@/lib/invites";
 import "@/styles/home.css";
 
@@ -89,13 +91,11 @@ export default async function Home() {
           <Link href="/api/docs">API</Link>
         </nav>
         <div className="home-auth">
-          {user ? (
+          {user && (
             <>
               {user.isPlatformAdmin && <Link href="/admin">Admin</Link>}
               <Link href="/account">{user.name}</Link>
             </>
-          ) : (
-            <Link href="/login">Sign in</Link>
           )}
           <Link href={primary.href} className="home-btn home-btn--primary">{primary.label}</Link>
         </div>
@@ -103,6 +103,7 @@ export default async function Home() {
 
       <main>
         <section className="home-hero">
+          <HeroBackdrop />
           <div className="home-hero__copy">
             <h1>All your knowledge.<br />Every change on the&nbsp;record.</h1>
             <p className="home-lede">
@@ -163,6 +164,7 @@ export default async function Home() {
           <div className="home-pillar__head">
             <h2>One place for everything your team knows.</h2>
             <p className="home-lede">A wiki that keeps itself current, written by agents and read by people.</p>
+            <KnowledgeGraph />
           </div>
           <ul className="home-rows">
             {DOC_POINTS.map((p) => (
@@ -179,6 +181,7 @@ export default async function Home() {
           <div className="home-pillar__head">
             <h2>Every change reviewed and on the record.</h2>
             <p className="home-lede">Plans, RFCs and doc updates are decided per revision, in one place.</p>
+            <RevisionTrail />
           </div>
           <ul className="home-rows">
             {REVIEW_POINTS.map((p) => (
@@ -251,6 +254,7 @@ skills/install.sh --user`}</pre>
         </section>
 
         <section className="home-close">
+          <ConvergeBackdrop />
           <h2>Bring your team&rsquo;s knowledge into one record.</h2>
           <div className="home-actions">
             <Link href={primary.href} className="home-btn home-btn--primary home-btn--lg">
